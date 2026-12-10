@@ -1,7 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KesslerApiError, apiFetchJson } from '@/api/client';
+import {
+  KesslerApiError,
+  apiFetchJson,
+  getDemoAccessCode,
+  setDemoAccessCode,
+  subscribeDemoAuthRequired,
+} from '@/api/client';
 import { assessConjunctionRisk, fetchCollisionScreen, fetchOrbitPositions, sendAiChat } from '@/api/endpoints';
 import { MissionControlProvider, useMissionControl } from '@/state/missionControlContext';
 
@@ -208,5 +214,39 @@ describe('API client and mission control state', () => {
     expect(deepLinkRender.result.current.selectedNoradId).toBe(25544);
     deepLinkRender.unmount();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('attaches X-Kessler-Demo-Code from sessionStorage and notifies listeners on 401', async () => {
+    setDemoAccessCode('judge-secret-123');
+    expect(getDemoAccessCode()).toBe('judge-secret-123');
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'Demo access code required.' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const authListener = vi.fn();
+    const unsub = subscribeDemoAuthRequired(authListener);
+
+    await apiFetchJson<{ ok: boolean }>('/api/collisions/capabilities');
+    const firstInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect((firstInit.headers as Record<string, string>)['X-Kessler-Demo-Code']).toBe('judge-secret-123');
+    expect(authListener).not.toHaveBeenCalled();
+
+    await expect(apiFetchJson('/api/collisions/capabilities')).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(authListener).toHaveBeenCalledTimes(1);
+
+    unsub();
+    setDemoAccessCode('');
   });
 });

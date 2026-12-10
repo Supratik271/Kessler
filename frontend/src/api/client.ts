@@ -1,5 +1,46 @@
 import { frontendEnv } from '@/lib/env';
 
+const DEMO_CODE_STORAGE_KEY = 'kessler_demo_access_code';
+const demoAuthListeners = new Set<() => void>();
+
+export function getDemoAccessCode(): string {
+  try {
+    return window.sessionStorage.getItem(DEMO_CODE_STORAGE_KEY)?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setDemoAccessCode(code: string): void {
+  try {
+    const trimmed = code.trim();
+    if (trimmed) {
+      window.sessionStorage.setItem(DEMO_CODE_STORAGE_KEY, trimmed);
+    } else {
+      window.sessionStorage.removeItem(DEMO_CODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
+
+export function subscribeDemoAuthRequired(listener: () => void): () => void {
+  demoAuthListeners.add(listener);
+  return () => {
+    demoAuthListeners.delete(listener);
+  };
+}
+
+export function notifyDemoAuthRequired(): void {
+  for (const listener of demoAuthListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
 export class KesslerApiError extends Error {
   readonly status: number;
   readonly detail: string;
@@ -84,7 +125,12 @@ export async function apiFetchJson<T>(
   }
 
   const url = `${frontendEnv.apiBaseUrl}${path}`;
-  const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers ?? {}) };
+  const demoCode = getDemoAccessCode();
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(demoCode ? { 'X-Kessler-Demo-Code': demoCode } : {}),
+    ...(options.headers ?? {}),
+  };
   let serializedBody: string | undefined;
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -114,6 +160,9 @@ export async function apiFetchJson<T>(
     }
 
     if (!res.ok) {
+      if (res.status === 401) {
+        notifyDemoAuthRequired();
+      }
       const retryRaw = res.headers.get('Retry-After');
       const retryParsed = retryRaw ? Number.parseInt(retryRaw, 10) : NaN;
       const detail = extractErrorDetail(parsed, `HTTP ${res.status} from ${path}`);

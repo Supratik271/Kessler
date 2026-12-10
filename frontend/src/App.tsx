@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { setDemoAccessCode, subscribeDemoAuthRequired } from '@/api/client';
 import {
   useAiStatusQuery,
   useCollisionSummaryQuery,
@@ -71,6 +72,14 @@ function DashboardShell() {
   } = useMissionControl();
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [demoAuthRequired, setDemoAuthRequired] = useState(false);
+  const [demoCodeInput, setDemoCodeInput] = useState('');
+
+  useEffect(() => {
+    return subscribeDemoAuthRequired(() => {
+      setDemoAuthRequired(true);
+    });
+  }, []);
 
   const healthQ = useHealthQuery();
   const readinessQ = useReadinessQuery();
@@ -386,6 +395,61 @@ function DashboardShell() {
           <Footer version={healthQ.data?.version ?? readinessQ.data?.version} />
         ) : null}
       </div>
+
+      {demoAuthRequired ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="demo-auth-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!demoCodeInput.trim()) return;
+              setDemoAccessCode(demoCodeInput);
+              setDemoAuthRequired(false);
+              setDemoCodeInput('');
+              void queryClient.invalidateQueries();
+            }}
+            className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900 p-6 text-slate-100 shadow-2xl"
+          >
+            <h2 id="demo-auth-title" className="text-lg font-semibold tracking-tight">
+              Demo Access Code Required
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-300">
+              This public Kessler deployment requires a shared demo access code. The code is kept only in this browser tab&apos;s sessionStorage.
+            </p>
+            <label className="mt-4 block text-xs font-medium uppercase tracking-wider text-slate-400">
+              Access Code
+              <input
+                type="password"
+                autoFocus
+                value={demoCodeInput}
+                onChange={(e) => setDemoCodeInput(e.target.value)}
+                placeholder="Enter demo access code"
+                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-400"
+              />
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDemoAuthRequired(false)}
+                className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              >
+                Dismiss
+              </button>
+              <button
+                type="submit"
+                disabled={!demoCodeInput.trim()}
+                className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+              >
+                Unlock Session
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

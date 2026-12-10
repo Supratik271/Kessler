@@ -23,3 +23,5 @@ instruct_*
 tests/
 benchmarks/
 *.log
+knowledge_base/models/
+knowledge_base/eval_reports/

@@ -1,0 +1,41 @@
+services:
+  kessler-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kessler-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.prod
+    ports:
+      # Bind to localhost when terminated behind Nginx/Caddy/ALB TLS on EC2.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/knowledge_base/models:/app/knowledge_base/models
+      - ./backend/knowledge_base/processed:/app/knowledge_base/processed
+      - ./backend/knowledge_base/chroma:/app/knowledge_base/chroma
+    mem_limit: 4g
+    memswap_limit: 6g
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  # Optional self-hosted Ollama container (requires >= 8-16 GB RAM EC2 instance):
+  # docker compose -f docker-compose.prod.yml --profile local-ai up -d
+  ollama:
+    image: ollama/ollama:latest
+    container_name: kessler-ollama
+    profiles: ["local-ai"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    mem_limit: 6g
+
+volumes:
+  ollama_models:

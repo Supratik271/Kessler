@@ -695,6 +695,17 @@ KESSLER_CORS_ORIGINS: list[str] = _parse_cors_origins(
 KESSLER_MAX_REQUEST_BODY_BYTES: int = _parse_int_env(
     "KESSLER_MAX_REQUEST_BODY_BYTES", "1048576", minimum=4096
 )
+KESSLER_DISABLE_DOCS: bool = _parse_bool_env("KESSLER_DISABLE_DOCS", "0")
+KESSLER_DISABLE_FORCE_REFRESH: bool = _parse_bool_env("KESSLER_DISABLE_FORCE_REFRESH", "0")
+KESSLER_PUBLIC_RATE_LIMIT_PER_MINUTE: int = _parse_int_env(
+    "KESSLER_PUBLIC_RATE_LIMIT_PER_MINUTE", "0", minimum=0
+)
+KESSLER_DEMO_ACCESS_CODE: str = os.getenv("KESSLER_DEMO_ACCESS_CODE", "").strip()
+KESSLER_TRUSTED_PROXY_IPS: tuple[str, ...] = tuple(
+    ip.strip()
+    for ip in os.getenv("KESSLER_TRUSTED_PROXY_IPS", "127.0.0.1,::1").split(",")
+    if ip.strip()
+)
 
 # ---------------------------------------------------------------------------
 # Collision Simulation Laboratory (Step 7)

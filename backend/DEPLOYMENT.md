@@ -1,31 +1,105 @@
-# Kessler Backend — Independent Deployment & Integration Guide
+# Kessler Backend — Production & Cloud Deployment Guide
 
-The Kessler backend is a standalone FastAPI + Skyfield + SciPy + RAG + AI Flight Director service. It operates independently of any frontend implementation and exposes complete OpenAPI schemas at `/openapi.json`, `/docs`, and `/redoc`.
+The Kessler backend is a standalone FastAPI + Skyfield + SciPy + RAG + AI Flight Director service (`--workers 1` single-process architecture). It operates independently of any frontend and exposes OpenAPI schemas at `/openapi.json`, `/docs`, and `/redoc`.
 
-## 1. Supported Deployment Modes
+---
 
-1. **Local Development (`AI_ENABLED=0` or `1`)**
-   - Uses local `venv`, SQLite cache at `data/kessler_cache.db`, and optional local Ollama (`http://127.0.0.1:11434`, model `qwen3:4b-instruct`).
-2. **Local Offline Demonstration**
-   - Set `KESSLER_OFFLINE_MODE=1`, `KESSLER_DEMO_REFERENCE_TIME=2026-11-28T06:30:00Z`, and `KESSLER_CACHE_DB_PATH` pointing to an isolated copy of `data/kessler_cache_backup.db`.
-3. **Independently Hosted Backend (AI Disabled)**
-   - Set `AI_ENABLED=0`. All satellite catalog, SGP4 orbit/trajectory, collision screening, deterministic risk scoring, maneuver simulation/optimization/secondary screening, and deterministic Flight Director endpoints (`/api/ai/chat`) remain fully operational.
-4. **Independently Hosted Backend (Compatible AI Provider)**
-   - Local Ollama (`AI_PROVIDER=ollama`, `AI_MODEL_ID=qwen3:4b-instruct`, `AI_OLLAMA_KEEP_ALIVE=5m`) or remote OpenAI-compatible HTTPS endpoint (`AI_ALLOW_REMOTE_INFERENCE=1`, `AI_BASE_URL=https://...`, `AI_API_KEY=...`).
+## 1. Recommended Cloud Architecture (Vercel + AWS EC2)
 
-## 2. Persistent Storage & Provisioning
+- **Frontend (Vercel):** Deploy `frontend/` using [vercel.json](file:///E:/Kessler/frontend/vercel.json) (`npm run build`, `dist/` output, SPA rewrites excluding `/cesium/*`, `/assets/*`, `/models/*`, immutable cache headers for Cesium static assets).
+  - Set Vercel environment variables:
+    - `VITE_API_BASE_URL=https://api.your-domain.example` (no trailing slash)
+    - `VITE_DEFAULT_POSITIONS_LIMIT=2000`
+- **Backend (AWS EC2 / Docker):** Deploy via [docker-compose.prod.yml](file:///E:/Kessler/docker-compose.prod.yml) and [Dockerfile](file:///E:/Kessler/backend/Dockerfile) behind Nginx or Caddy terminating TLS (`https://api.your-domain.example` -> `127.0.0.1:8000`).
+  - **Single-Worker Requirement:** Always run Uvicorn with `--workers 1`. Session context, simulation scenarios, avoidance results, and background collision job queues are stored in-memory within the single process.
 
-- **SQLite Catalog Cache (`/app/data/kessler_cache.db`):** Mount a persistent volume at `/app/data`. SQLite runs with `PRAGMA busy_timeout=5000`, `PRAGMA journal_mode=WAL`, and `BEGIN IMMEDIATE` atomic transactions. Back up by copying `kessler_cache.db` when idle or via SQLite online backup API.
-- **Knowledge Base & Models:** `knowledge_base/` contains internal technical references and prebuilt Chroma/BM25 retrieval artifacts (when provisioned). Embedding (`BAAI/bge-small-en-v1.5`) and reranker models require local cache or download on first retrieval initialization.
+---
 
-## 3. Hardware Requirements (Estimated & Measured)
+## 2. Persistent Storage, 2,000-Object Catalog & NASA RAG
 
-- **AI-Disabled Backend (Catalog + SGP4 + Screening + Maneuvers):** `>= 2 vCPU`, `>= 2 GB RAM` (maneuver/secondary screening buffers capped by `MANEUVER_ENGINE_MEMORY_BUDGET_MB=128`, `SECONDARY_MAX_MEMORY_MB=64`, `COLLISION_MAX_TEMP_MEMORY_MB=256`), `>= 1 GB` disk. Not suitable for ultra-low-memory (<512 MB) free-tier containers.
-- **AI-Enabled Backend (`qwen3:4b-instruct` + RAG embeddings):** `>= 4–8 vCPU`, `>= 8–16 GB RAM` (and optional `>= 4 GB VRAM` GPU for Ollama acceleration), `>= 6 GB` disk.
+- **SQLite Catalog (`/app/data/kessler_expanded_master.db`):**
+  - Mount a persistent EBS volume at `./backend/data:/app/data`.
+  - Copy the verified 3,183-record master database (`kessler_expanded_master.db`: `1` ISS, `500` Starlink, `2,682` debris) into `/app/data/`.
+  - Active 2,000-object defaults: `STARLINK_SAMPLE_SIZE=500`, `CATALOG_MAX_OBJECTS=2000`, `CATALOG_SELECTION_STRATEGY=deterministic_nested`, `ORBIT_POSITIONS_MAX_LIMIT=2000`, `COLLISION_MAX_OBJECTS=2000`, `COLLISION_MAX_PAIRS=2000000`, `COLLISION_MAX_COARSE_PAIR_INTERVALS=4500000000`.
+  - If external CelesTrak endpoints return `403`/`500`/`429`, set `KESSLER_OFFLINE_MODE=1` to serve the persisted 2,000-object catalog safely.
+- **NASA RAG & Embedding Models (`/app/knowledge_base`):**
+  - Mount persistent volumes for `models/` (~1.21 GB), `processed/` (~5.6 MB), and `chroma/` (~5.6 MB).
+  - To provision or rebuild the 902-chunk NASA handbook index on a fresh Linux host:
+    ```bash
+    python -m app.kb_cli provision-tokenizer
+    python -m app.kb_cli provision-model
+    python -m app.kb_cli provision-reranker
+    python -m app.kb_cli process --rebuild
+    python -m app.kb_cli build-index --rebuild
+    python -m app.kb_cli validate-index
+    ```
 
-## 4. Public API Contracts (Frontend-Independent)
+---
 
-- **Health & Readiness:** `GET /`, `GET /health` (`HealthResponse`), `GET /ready` (returns `200` when session store & catalog are ready, `503` otherwise).
-- **Units & Coordinate Frames:** Cartesian state vectors (`x_km`, `y_km`, `z_km`, `vx_km_s`, `vy_km_s`, `vz_km_s`, `speed_km_s`) use **GCRS**; geographic points (`latitude_deg`, `longitude_deg`, `altitude_km`) use **WGS84**; maneuver impulses use **m/s** (`rtn` or `gcrs`). All timestamps are timezone-aware **UTC ISO-8601**.
-- **Result Lifetimes:** Screening cache (`300s` TTL, `max 32`), secondary/maneuver public results (`1800s` TTL, `max 32`, returning `404` if unknown or `410` if expired/evicted).
-- **Security:** Configure `KESSLER_CORS_ORIGINS` (comma-separated origins) and `KESSLER_MAX_REQUEST_BODY_BYTES` (default `1048576`, returning `413`). Kessler does not implement user authentication; AI `session_id` tokens isolate local conversation state only.
+## 3. Secure Production Environment Variables (`backend/.env.prod`)
+
+```env
+# Catalog & Screening
+KESSLER_CACHE_DB_PATH=/app/data/kessler_expanded_master.db
+STARLINK_SAMPLE_SIZE=500
+CATALOG_MAX_OBJECTS=2000
+CATALOG_SELECTION_STRATEGY=deterministic_nested
+CELESTRAK_DEBRIS_GROUPS=cosmos-2251-debris,fengyun-1c-debris,iridium-33-debris,cosmos-1408-debris
+ORBIT_POSITIONS_MAX_LIMIT=2000
+COLLISION_MAX_OBJECTS=2000
+COLLISION_MAX_PAIRS=2000000
+COLLISION_MAX_COARSE_PAIR_INTERVALS=4500000000
+COLLISION_BG_MAX_HORIZON_HOURS=168
+
+# CORS & Request Limits (restrict strictly to your Vercel HTTPS origin)
+KESSLER_CORS_ORIGINS=https://your-kessler-app.vercel.app
+KESSLER_MAX_REQUEST_BODY_BYTES=1048576
+
+# Option A: Cloud OpenAI-Compatible AI Provider (recommended for 4 GB EC2)
+AI_ENABLED=1
+AI_PROVIDER=openai_compatible
+AI_ALLOW_REMOTE_INFERENCE=1
+AI_MODEL_ID=your-model-id
+AI_BASE_URL=https://api.your-provider.example/v1
+AI_API_KEY=<set-secret-on-server-only>
+AI_READ_TIMEOUT_SECONDS=60
+AI_TOTAL_DEADLINE_SECONDS=75
+
+# Option B: Self-Hosted Ollama (--profile local-ai; requires >= 8-16 GB RAM)
+# AI_PROVIDER=ollama
+# AI_ALLOW_REMOTE_INFERENCE=0
+# AI_MODEL_ID=qwen3:4b-instruct
+# AI_BASE_URL=http://ollama:11434
+# AI_READ_TIMEOUT_SECONDS=120
+# AI_TOTAL_DEADLINE_SECONDS=120
+```
+
+Never place `AI_API_KEY` or any credentials in `frontend/` or commit `.env.prod`.
+
+---
+
+## 4. Minimum Resource & Monthly Cost Estimates (USD)
+
+- **Vercel Frontend:** Hobby ($0/mo for personal/demo) or Pro ($20/mo).
+- **EC2 Backend + Cloud AI API (or `AI_ENABLED=0`):**
+  - `t3.medium` (2 vCPU, 4 GB RAM, 20 GB gp3 EBS) — ~$30–$35/mo. Supports 2,000-object catalog, SGP4, 168h `single_vs_all`, RAG retrieval (~960 MB peak RSS), and PDF export.
+- **EC2 Backend + Self-Hosted `ollama` (`qwen3:4b-instruct` 3.5 GB):**
+  - `t3.large` / `t3.xlarge` (8–16 GB RAM, 30 GB gp3 EBS) — ~$65–$130/mo, or GPU `g4dn.xlarge` for fast inference.
+
+---
+
+## 5. Post-Deployment Verification & Rollback
+
+1. **Automated Verification:**
+   ```bash
+   python backend/scripts/verify_deployment.py --base-url https://api.your-domain.example --expected-objects 2000
+   ```
+2. **Health Checks:** `GET /health` (liveness) and `GET /ready` (catalog & session readiness, `200` ready / `503` degraded).
+3. **Rollback Procedure:**
+   - **Frontend (Vercel):** Promote the previous immutable deployment in the Vercel dashboard (`Rollback`).
+   - **Backend (EC2):**
+     ```bash
+     git checkout 4eae0b8
+     cp /backups/kessler_expanded_master.db ./backend/data/kessler_expanded_master.db
+     docker compose -f docker-compose.prod.yml up -d --build
+     ```

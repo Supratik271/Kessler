@@ -1,4 +1,4 @@
-import { apiFetchJson } from '@/api/client';
+import { apiFetchJson, getDemoAccessCode, notifyDemoAuthRequired } from '@/api/client';
 import { frontendEnv } from '@/lib/env';
 import type {
   AIStatusResponse,
@@ -594,17 +594,22 @@ export async function downloadSimulationReportPdf(
   if (aiInterpretation) qs.set('ai_interpretation', aiInterpretation);
   if (aiEvidenceVersion) qs.set('ai_evidence_version', aiEvidenceVersion);
   const query = qs.toString();
+  const demoCode = getDemoAccessCode();
   const res = await fetch(
     `${frontendEnv.apiBaseUrl}/api/simulations/${encodeURIComponent(scenarioId)}/report.pdf${query ? `?${query}` : ''}`,
     {
       method: 'GET',
       headers: {
         'X-Kessler-Session-Id': getCollisionClientSessionId(),
+        ...(demoCode ? { 'X-Kessler-Demo-Code': demoCode } : {}),
       },
       signal,
     },
   );
   if (!res.ok) {
+    if (res.status === 401) {
+      notifyDemoAuthRequired();
+    }
     let msg = `PDF export failed (HTTP ${res.status}).`;
     try {
       const data = (await res.json()) as { detail?: string };

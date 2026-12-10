@@ -6,14 +6,19 @@ configures CORS for the future frontend, and exposes the root health-check
 endpoint.
 """
 
+import hmac
 import logging
+import threading
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.config import API_VERSION, KESSLER_CORS_ORIGINS, KESSLER_MAX_REQUEST_BODY_BYTES
+from app import config as app_config
+from app.config import API_VERSION, KESSLER_CORS_ORIGINS, KESSLER_DISABLE_DOCS
 from app.models.satellite import HealthResponse
 from app.routers.ai_router import router as ai_router
 from app.routers.collision_router import router as collision_router
@@ -99,10 +104,159 @@ app = FastAPI(
     title="Kessler",
     description="AI-powered space traffic monitoring and collision-warning system.",
     version=API_VERSION,
+    docs_url=None if KESSLER_DISABLE_DOCS else "/docs",
+    redoc_url=None if KESSLER_DISABLE_DOCS else "/redoc",
+    openapi_url=None if KESSLER_DISABLE_DOCS else "/openapi.json",
     lifespan=lifespan,
 )
 
-# CORS — configurable via KESSLER_CORS_ORIGINS
+_rate_limit_lock = threading.Lock()
+_rate_limit_buckets: dict[str, deque[float]] = {}
+_MAX_RATE_LIMIT_IPS = 2048
+
+
+def _reset_rate_limiter_for_testing() -> None:
+    with _rate_limit_lock:
+        _rate_limit_buckets.clear()
+
+
+class _PayloadTooLargeError(Exception):
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+
+
+def _extract_client_ip(scope, raw_headers: dict[str, str]) -> str:
+    """Resolve client IP using a single trusted-proxy boundary."""
+    client = scope.get("client")
+    peer_ip = client[0] if client else "unknown"
+    trusted = app_config.KESSLER_TRUSTED_PROXY_IPS
+    if peer_ip not in trusted:
+        return peer_ip
+
+    cf_ip = (raw_headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip
+
+    xff_raw = raw_headers.get("x-forwarded-for") or ""
+    if xff_raw:
+        # Walk right-to-left and pick the first IP not in trusted proxies so
+        # client-supplied left-most entries cannot spoof the rate-limit key.
+        for candidate in reversed([part.strip() for part in xff_raw.split(",") if part.strip()]):
+            if candidate not in trusted:
+                return candidate
+    return peer_ip
+
+
+class PublicTunnelSecurityMiddleware:
+    """Pure ASGI middleware enforcing streaming body size limits, demo auth, and trusted-proxy rate limits."""
+
+    def __init__(self, app_inner) -> None:
+        self.app = app_inner
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = (scope.get("method") or "GET").upper()
+        path = scope.get("path") or "/"
+        raw_headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in (scope.get("headers") or [])}
+
+        # 1. Pre-check Content-Length on mutating methods
+        max_bytes = app_config.KESSLER_MAX_REQUEST_BODY_BYTES
+        if method in {"POST", "PUT", "PATCH"}:
+            cl_raw = raw_headers.get("content-length")
+            if cl_raw is not None:
+                try:
+                    if int(cl_raw) > max_bytes:
+                        resp = JSONResponse(
+                            status_code=413,
+                            content={"detail": f"Request body exceeds limit of {max_bytes} bytes."},
+                        )
+                        await resp(scope, receive, send)
+                        return
+                except ValueError:
+                    resp = JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+                    await resp(scope, receive, send)
+                    return
+
+        # 2. Optional shared demo access code for public API routes
+        demo_code = app_config.KESSLER_DEMO_ACCESS_CODE
+        if demo_code and method != "OPTIONS" and path.startswith("/api/"):
+            supplied = (raw_headers.get("x-kessler-demo-code") or "").strip()
+            if not supplied or not hmac.compare_digest(supplied, demo_code):
+                resp = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Valid X-Kessler-Demo-Code header is required."},
+                )
+                await resp(scope, receive, send)
+                return
+
+        # 3. Trusted-proxy-aware per-IP sliding-window rate limit
+        rpm = app_config.KESSLER_PUBLIC_RATE_LIMIT_PER_MINUTE
+        if rpm > 0 and method != "OPTIONS" and path not in {"/", "/health", "/ready"}:
+            client_ip = _extract_client_ip(scope, raw_headers)
+
+            now = time.monotonic()
+            cutoff = now - 60.0
+            with _rate_limit_lock:
+                bucket = _rate_limit_buckets.get(client_ip)
+                if bucket is None:
+                    if len(_rate_limit_buckets) >= _MAX_RATE_LIMIT_IPS:
+                        oldest_ip = next(iter(_rate_limit_buckets))
+                        del _rate_limit_buckets[oldest_ip]
+                    bucket = deque()
+                    _rate_limit_buckets[client_ip] = bucket
+                while bucket and bucket[0] < cutoff:
+                    bucket.popleft()
+                if len(bucket) >= rpm:
+                    resp = JSONResponse(
+                        status_code=429,
+                        headers={"Retry-After": "60"},
+                        content={"detail": "Rate limit exceeded. Retry after 60 seconds."},
+                    )
+                    await resp(scope, receive, send)
+                    return
+                bucket.append(now)
+
+        # 4. Incremental streaming body size guard (no unbounded request.body() buffering)
+        if method not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+
+        received_bytes = 0
+        response_started = False
+
+        async def guarded_receive():
+            nonlocal received_bytes
+            message = await receive()
+            if message.get("type") == "http.request":
+                chunk = message.get("body", b"")
+                received_bytes += len(chunk)
+                if received_bytes > max_bytes:
+                    raise _PayloadTooLargeError(max_bytes)
+            return message
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, guarded_receive, tracked_send)
+        except _PayloadTooLargeError as exc:
+            if not response_started:
+                resp = JSONResponse(
+                    status_code=413,
+                    content={"detail": f"Request body exceeds limit of {exc.limit} bytes."},
+                )
+                await resp(scope, receive, send)
+
+
+# Add PublicTunnelSecurityMiddleware first, then CORSMiddleware outside it so
+# 401/413/429 responses still carry valid CORS headers for the allowed origin.
+app.add_middleware(PublicTunnelSecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=KESSLER_CORS_ORIGINS,
@@ -110,22 +264,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
-
-
-@app.middleware("http")
-async def _enforce_request_size_limit(request: Request, call_next):
-    if request.method in {"POST", "PUT", "PATCH"}:
-        cl_raw = request.headers.get("content-length")
-        if cl_raw is not None:
-            try:
-                if int(cl_raw) > KESSLER_MAX_REQUEST_BODY_BYTES:
-                    return JSONResponse(
-                        status_code=413,
-                        content={"detail": f"Request body exceeds limit of {KESSLER_MAX_REQUEST_BODY_BYTES} bytes."},
-                    )
-            except ValueError:
-                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
-    return await call_next(request)
 
 # Mount routers
 app.include_router(ai_router)

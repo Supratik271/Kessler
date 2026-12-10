@@ -9,6 +9,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app import config as app_config
 from app.models.satellite import (
     DataFreshness,
     SatelliteListResponse,
@@ -72,6 +73,11 @@ def list_satellites(
         description="Force a data refresh (subject to 2-hour minimum interval)",
     ),
 ):
+    if force_refresh and app_config.KESSLER_DISABLE_FORCE_REFRESH:
+        raise HTTPException(
+            status_code=403,
+            detail="Public force_refresh is disabled in restricted deployment mode.",
+        )
     records, warnings, freshness = satellite_service.get_all_satellites(
         category=category,
         limit=limit,
