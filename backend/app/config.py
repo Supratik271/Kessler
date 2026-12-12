@@ -10,10 +10,11 @@ import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 # Load .env file if present (won't override existing env vars)
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
 
@@ -21,8 +22,8 @@ def _parse_int_env(name: str, default: str, minimum: int, maximum: int | None = 
     raw = os.getenv(name, default)
     try:
         value = int(raw)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid integer for {name}: {raw!r}") from exc
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid integer for {name}") from None
     if value < minimum or (maximum is not None and value > maximum):
         raise ValueError(f"{name} must be >= {minimum}" + (f" and <= {maximum}" if maximum is not None else ""))
     return value
@@ -32,10 +33,10 @@ def _parse_float_env(name: str, default: str, minimum: float, exclusive_min: boo
     raw = os.getenv(name, default)
     try:
         value = float(raw)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid float for {name}: {raw!r}") from exc
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid float for {name}") from None
     if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite: {raw!r}")
+        raise ValueError(f"{name} must be finite")
     if (exclusive_min and value <= minimum) or (not exclusive_min and value < minimum):
         op = ">" if exclusive_min else ">="
         raise ValueError(f"{name} must be {op} {minimum}")
@@ -46,12 +47,18 @@ def _parse_bool_env(name: str, default: str = "0") -> bool:
     raw = os.getenv(name, default).strip().lower()
     if raw in {"1", "true", "yes", "on"}:
         return True
-    if raw in {"0", "false", "no", "off", ""}:
+    if raw in {"0", "false", "no", "off"}:
         return False
-    raise ValueError(f"Invalid boolean for {name}: {raw!r}")
+    if name.startswith("AI_"):
+        # Fail closed here. llm_config_service validates the original environment
+        # and reports invalid provider settings without stopping orbital services.
+        return False
+    raise ValueError(f"Invalid boolean for {name}")
 
 
 def _resolve_db_path(raw: str) -> str:
+    if not raw.strip():
+        raise ValueError("KESSLER_CACHE_DB_PATH and SENTINEL_DB_PATH cannot be blank")
     candidate = Path(raw)
     if candidate.is_absolute():
         return str(candidate)
@@ -66,14 +73,52 @@ def _parse_optional_utc_env(name: str) -> datetime | None:
     cleaned = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
     try:
         parsed = datetime.fromisoformat(cleaned)
-    except ValueError as exc:
-        raise ValueError(f"Invalid ISO-8601 timestamp for {name}: {raw!r}") from exc
+    except ValueError:
+        raise ValueError(f"Invalid ISO-8601 timestamp for {name}") from None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError(f"{name} must be timezone-aware: {raw!r}")
+        raise ValueError(f"{name} must be timezone-aware")
     return parsed.astimezone(timezone.utc)
 
 
+def skip_preload() -> bool:
+    return _parse_bool_env("KESSLER_SKIP_PRELOAD")
+
+
+def _validate_url(name: str, value: str, *, origin: bool = False) -> None:
+    try:
+        url = urlsplit(value)
+        if (url.scheme in {"http", "https"} and url.hostname and url.port != 0
+                and url.username is None and not url.query and not url.fragment
+                and not any(c.isspace() or c == "\\" for c in value)
+                and (not origin or not url.path)):
+            return
+    except ValueError:
+        pass
+    raise ValueError(f"{name} requires an HTTP(S) {'origin without a path' if origin else 'URL'} without credentials, query or fragment")
+
+
 def validate_config() -> None:
+    skip_preload()
+    if KESSLER_REQUIRE_AUTH and not KESSLER_DEMO_ACCESS_CODE:
+        raise ValueError("Set KESSLER_DEMO_ACCESS_CODE when KESSLER_REQUIRE_AUTH is enabled")
+    if not KESSLER_DEMO_ACCESS_CODE.isascii():
+        raise ValueError("KESSLER_DEMO_ACCESS_CODE must use ASCII for HTTP headers")
+    _validate_url("CELESTRAK_BASE_URL", CELESTRAK_BASE_URL)
+    if SENTINEL_PUBLIC_APP_URL:
+        _validate_url("SENTINEL_PUBLIC_APP_URL", SENTINEL_PUBLIC_APP_URL)
+    if not KESSLER_CORS_ORIGINS:
+        raise ValueError("KESSLER_CORS_ORIGINS must include an origin")
+    for origin in KESSLER_CORS_ORIGINS:
+        if origin != "*" or len(KESSLER_CORS_ORIGINS) != 1 or KESSLER_DEMO_ACCESS_CODE:
+            _validate_url("KESSLER_CORS_ORIGINS", origin, origin=True)
+    if not SENTINEL_ALERT_RISK_LEVELS or set(SENTINEL_ALERT_RISK_LEVELS) - {"LOW", "MODERATE", "HIGH", "CRITICAL"}:
+        raise ValueError("SENTINEL_ALERT_RISK_LEVELS requires LOW, MODERATE, HIGH or CRITICAL")
+    if SENTINEL_DEFAULT_HORIZON_HOURS not in (24, 72, 168) or SENTINEL_DEFAULT_HORIZON_HOURS > COLLISION_BG_MAX_HORIZON_HOURS:
+        raise ValueError("SENTINEL_DEFAULT_HORIZON_HOURS must be 24, 72 or 168 within COLLISION_BG_MAX_HORIZON_HOURS")
+    if max(SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS, SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS) > 86400:
+        raise ValueError("SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS and SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS cannot exceed 86400")
+    if SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS not in SENTINEL_PRESETS and SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS < SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS:
+        raise ValueError("SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS below SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS")
     if ORBIT_DEFAULT_DURATION_HOURS > ORBIT_MAX_DURATION_HOURS:
         raise ValueError("ORBIT_DEFAULT_DURATION_HOURS cannot exceed ORBIT_MAX_DURATION_HOURS")
     if ORBIT_MIN_STEP_SECONDS > ORBIT_MAX_STEP_SECONDS:
@@ -685,7 +730,7 @@ AI_TOKENIZER_DIR: str = os.getenv("AI_TOKENIZER_DIR", "")
 
 def _parse_cors_origins(raw: str) -> list[str]:
     items = [o.strip() for o in raw.split(",") if o.strip()]
-    return items or ["http://localhost:5173", "http://127.0.0.1:5173"]
+    return items
 
 KESSLER_CORS_ORIGINS: list[str] = _parse_cors_origins(
     os.getenv(
@@ -696,6 +741,7 @@ KESSLER_CORS_ORIGINS: list[str] = _parse_cors_origins(
 KESSLER_MAX_REQUEST_BODY_BYTES: int = _parse_int_env(
     "KESSLER_MAX_REQUEST_BODY_BYTES", "1048576", minimum=4096
 )
+KESSLER_REQUIRE_AUTH = _parse_bool_env("KESSLER_REQUIRE_AUTH", "0")
 KESSLER_DISABLE_DOCS: bool = _parse_bool_env("KESSLER_DISABLE_DOCS", "0")
 KESSLER_DISABLE_FORCE_REFRESH: bool = _parse_bool_env("KESSLER_DISABLE_FORCE_REFRESH", "0")
 KESSLER_PUBLIC_RATE_LIMIT_PER_MINUTE: int = _parse_int_env(
@@ -751,6 +797,7 @@ SIMULATION_ARCHIVED_DEMO_PATH: str = os.getenv(
 # Kessler Sentinel (24/7 Early-Warning & Watchlist Monitoring)
 # ---------------------------------------------------------------------------
 
+SENTINEL_PRESETS = {60: "1m", 300: "5m", 900: "15m", 1800: "30m"}
 SENTINEL_ENABLED: bool = _parse_bool_env("SENTINEL_ENABLED", "1")
 SENTINEL_DB_PATH: str = _resolve_db_path(
     os.getenv("SENTINEL_DB_PATH", "data/sentinel_state.db")

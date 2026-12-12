@@ -8,12 +8,12 @@ This document is the self-contained integration contract for building a new fron
 
 ### 1.1 Local Development / Offline Demonstration (Windows PowerShell)
 
-Use an isolated copy of `data/kessler_cache_backup.db` so neither `data/kessler_cache.db` nor `data/kessler_cache_backup.db` is overwritten:
+From the repository root, after supplying the optional backup dataset (excluded from Git), use an isolated copy of `data/kessler_cache_backup.db` so neither `data/kessler_cache.db` nor `data/kessler_cache_backup.db` is overwritten:
 
 ```powershell
-cd E:\Kessler\backend
+cd backend
 Copy-Item .\data\kessler_cache_backup.db .\data\kessler_cache_verify_copy.db -Force
-$env:KESSLER_CACHE_DB_PATH = "E:\Kessler\backend\data\kessler_cache_verify_copy.db"
+$env:KESSLER_CACHE_DB_PATH = "data/kessler_cache_verify_copy.db"
 $env:KESSLER_OFFLINE_MODE = "1"
 $env:KESSLER_DEMO_REFERENCE_TIME = "2026-11-28T06:30:00Z"
 $env:KESSLER_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"

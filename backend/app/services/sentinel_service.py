@@ -34,10 +34,7 @@ from app.services.sentinel_store import sentinel_transaction
 logger = logging.getLogger("kessler.sentinel.engine")
 
 _PRESET_SECONDS: Dict[SentinelFrequencyPreset, float] = {
-    SentinelFrequencyPreset.ONE_MIN: 60.0,
-    SentinelFrequencyPreset.FIVE_MIN: 300.0,
-    SentinelFrequencyPreset.FIFTEEN_MIN: 900.0,
-    SentinelFrequencyPreset.THIRTY_MIN: 1800.0,
+    SentinelFrequencyPreset(label): seconds for seconds, label in config.SENTINEL_PRESETS.items()
 }
 _ALLOWED_HORIZONS: Tuple[float, ...] = (24.0, 72.0, 168.0)
 
@@ -482,7 +479,13 @@ def _run_scan_cycle(*, manual=False) -> List[SentinelEncounterSummary]:
     try:
         if _stop_event.is_set():
             return []
-        _, _, interval_s, horizon_h = _load_persisted_config()
+        _, preset, interval_s, horizon_h = _load_persisted_config()
+        if horizon_h not in _ALLOWED_HORIZONS or horizon_h > config.COLLISION_BG_MAX_HORIZON_HOURS:
+            raise ValueError("Saved Sentinel horizon is unsupported by the current screening limits.")
+        if not 1 <= interval_s <= 86400 or (
+            preset == SentinelFrequencyPreset.CUSTOM and interval_s < config.SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS
+        ):
+            raise ValueError("Saved Sentinel interval is outside the configured range.")
         return _execute_single_scan(
             horizon_hours=horizon_h,
             scan_interval_seconds=interval_s,
@@ -519,6 +522,8 @@ def _worker_loop() -> None:
             if _stop_event.is_set():
                 break
             _, _, interval_s, _ = _load_persisted_config()
+            if not 1 <= interval_s <= 86400:
+                raise ValueError("Invalid saved scan interval")
             # Fixed start-to-start cadence. Skip elapsed ticks and leave a yield
             # between overrunning scans so manual operations can acquire capacity.
             elapsed = _monotonic_fn() - started
@@ -592,6 +597,8 @@ def scan_now() -> SentinelStatusResponse:
 
 
 def update_config(req: SentinelConfigUpdateRequest) -> SentinelStatusResponse:
+    if req.horizon_hours > config.COLLISION_BG_MAX_HORIZON_HOURS:
+        raise ValueError("Horizon exceeds COLLISION_BG_MAX_HORIZON_HOURS.")
     if req.horizon_hours not in _ALLOWED_HORIZONS:
         raise ValueError("Horizon must be one of 24, 72, or 168 hours.")
     interval_s = _resolve_interval_seconds(req.frequency_preset, req.custom_interval_seconds)
@@ -618,13 +625,12 @@ def restore_sentinel_on_startup() -> None:
         except Exception as exc:
             logger.warning("Telegram dispatch failed (%s). Monitoring continues.", type(exc).__name__)
 
-    import os
 
     telegram_service.recover_interrupted_deliveries()
     set_on_scan_completed_callback(_safe_telegram_dispatch)
     catalog_refresh_service.set_on_catalog_changed_callback(lambda _ver, _cnt: request_consolidated_rescan())
     watchlist_service.set_on_watchlist_changed_callback(request_consolidated_rescan)
-    catalog_refresh_service.sync_meta_from_loaded_cache(skip_db_load=(os.getenv("KESSLER_SKIP_PRELOAD") == "1"))
+    catalog_refresh_service.sync_meta_from_loaded_cache(skip_db_load=config.skip_preload())
     enabled, _, _, _ = _load_persisted_config()
     if enabled:
         start_monitoring()

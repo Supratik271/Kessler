@@ -55,7 +55,12 @@ def validate_endpoint_url(base_url: str, provider: LLMProviderKind, allow_remote
     raw = (base_url or "").strip()
     if not raw:
         raise AIConfigurationError("AI_BASE_URL cannot be empty.")
-    parsed = urlparse(raw)
+    try:
+        parsed = urlparse(raw)
+        if parsed.port == 0 or any(c.isspace() for c in raw):
+            raise ValueError
+    except ValueError:
+        raise AIConfigurationError("AI_BASE_URL must include a valid hostname and port.") from None
     if parsed.scheme not in ("http", "https"):
         raise AIConfigurationError(f"AI_BASE_URL must use http or https, got {parsed.scheme!r}.")
     if not parsed.netloc or not parsed.hostname:
@@ -91,16 +96,16 @@ def _to_bool(val: Any, name: str) -> bool:
     raw = str(val).strip().lower()
     if raw in ("1", "true", "yes", "on"):
         return True
-    if raw in ("0", "false", "no", "off", ""):
+    if raw in ("0", "false", "no", "off"):
         return False
-    raise AIConfigurationError(f"Invalid boolean for {name}: {val!r}")
+    raise AIConfigurationError(f"Invalid boolean for {name}")
 
 
 def _to_int(val: Any, name: str, minimum: int, maximum: int) -> int:
     try:
         out = int(val)
     except (TypeError, ValueError) as exc:
-        raise AIConfigurationError(f"Invalid integer for {name}: {val!r}") from exc
+        raise AIConfigurationError(f"Invalid integer for {name}") from exc
     if out < minimum or out > maximum:
         raise AIConfigurationError(f"{name} must be in [{minimum}, {maximum}], got {out}.")
     return out
@@ -110,9 +115,9 @@ def _to_float(val: Any, name: str, minimum: float, maximum: float, exclusive_min
     try:
         out = float(val)
     except (TypeError, ValueError) as exc:
-        raise AIConfigurationError(f"Invalid float for {name}: {val!r}") from exc
+        raise AIConfigurationError(f"Invalid float for {name}") from exc
     if not math.isfinite(out):
-        raise AIConfigurationError(f"{name} must be finite, got {val!r}.")
+        raise AIConfigurationError(f"{name} must be finite.")
     if (exclusive_min and out <= minimum) or (not exclusive_min and out < minimum) or out > maximum:
         op = ">" if exclusive_min else ">="
         raise AIConfigurationError(f"{name} must be {op} {minimum} and <= {maximum}, got {out}.")
@@ -136,7 +141,7 @@ def build_and_validate_ai_settings(overrides: Optional[Dict[str, Any]] = None) -
         provider = LLMProviderKind(prov_raw)
     except ValueError as exc:
         raise AIConfigurationError(
-            f"Unsupported AI_PROVIDER {prov_raw!r}; expected one of {[p.value for p in LLMProviderKind]}."
+            f"Unsupported AI_PROVIDER; expected one of {[p.value for p in LLMProviderKind]}."
         ) from exc
 
     model_id = str(_get("AI_MODEL_ID", config.AI_MODEL_ID)).strip()
@@ -188,7 +193,7 @@ def build_and_validate_ai_settings(overrides: Optional[Dict[str, Any]] = None) -
         thinking_mode = ThinkingMode(think_raw)
     except ValueError as exc:
         raise AIConfigurationError(
-            f"Unsupported AI_THINKING_MODE {think_raw!r}; expected one of {[t.value for t in ThinkingMode]}."
+            f"Unsupported AI_THINKING_MODE; expected one of {[t.value for t in ThinkingMode]}."
         ) from exc
     if provider == LLMProviderKind.OPENAI_COMPATIBLE and thinking_mode == ThinkingMode.ON:
         raise AIConfigurationError("AI_THINKING_MODE=on is not supported for openai_compatible providers.")

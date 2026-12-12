@@ -69,7 +69,7 @@ def test_a_single_vs_all_matches_reference_all_pairs(monkeypatch):
             SatelliteCategory.DEBRIS: [r for r in records if r.category == SatelliteCategory.DEBRIS],
         },
         {SatelliteCategory.ISS: [], SatelliteCategory.STARLINK: [], SatelliteCategory.DEBRIS: []},
-        {SatelliteCategory.ISS: "persisted", SatelliteCategory.STARLINK: "persisted", SatelliteCategory.DEBRIS: "persisted"},
+        {SatelliteCategory.ISS: DataSourceStatus.PERSISTED, SatelliteCategory.STARLINK: DataSourceStatus.PERSISTED, SatelliteCategory.DEBRIS: DataSourceStatus.PERSISTED},
         True,
     )
     monkeypatch.setattr(satellite_service, "load_persisted_cache", lambda: [])
@@ -112,7 +112,7 @@ def test_b_rolling_window_and_cache_invalidation(monkeypatch):
             SatelliteCategory.DEBRIS: [],
         },
         {SatelliteCategory.ISS: [], SatelliteCategory.STARLINK: [], SatelliteCategory.DEBRIS: []},
-        {SatelliteCategory.ISS: "persisted", SatelliteCategory.STARLINK: "persisted", SatelliteCategory.DEBRIS: "persisted"},
+        {SatelliteCategory.ISS: DataSourceStatus.PERSISTED, SatelliteCategory.STARLINK: DataSourceStatus.PERSISTED, SatelliteCategory.DEBRIS: DataSourceStatus.PERSISTED},
         True,
     )
     monkeypatch.setattr(satellite_service, "load_persisted_cache", lambda: [])

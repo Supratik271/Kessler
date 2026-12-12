@@ -7,6 +7,11 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env.prod
+    environment:
+      PORT: "8000"
+      KESSLER_DISABLE_DOCS: "1"
+      KESSLER_DISABLE_FORCE_REFRESH: "1"
+      KESSLER_REQUIRE_AUTH: "1"
     ports:
       # Bind to localhost when terminated behind Nginx/Caddy/ALB TLS on EC2.
       - "127.0.0.1:8000:8000"
@@ -31,8 +36,10 @@ services:
     container_name: kessler-ollama
     profiles: ["local-ai"]
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:11434:11434"
+    # Share loopback so local inference needs no remote-provider exception.
+    network_mode: "service:kessler-backend"
+    environment:
+      OLLAMA_HOST: "127.0.0.1:11434"
     volumes:
       - ollama_models:/root/.ollama
     mem_limit: 6g

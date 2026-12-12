@@ -11,6 +11,10 @@ env/
 
 # Environment files
 .env
+.env.*
+!.env.example
+*.sqlite*-wal
+*.sqlite*-shm
 
 # IDE
 .vscode/
@@ -70,5 +74,4 @@ backend/phase6_diag_targeted/
 # Frontend
 frontend/node_modules/
 frontend/dist/
-frontend/.env.local
 frontend/*.tsbuildinfo

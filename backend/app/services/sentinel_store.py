@@ -154,10 +154,16 @@ def init_sentinel_db() -> None:
             conn.execute(
                 """
                 INSERT OR IGNORE INTO sentinel_config (
-                    id, enabled, frequency_preset, scan_interval_seconds, horizon_hours
-                ) VALUES (1, 0, '5m', ?, ?)
+                    id, enabled, frequency_preset, scan_interval_seconds, horizon_hours,
+                    telegram_alert_levels_json
+                ) VALUES (1, 0, ?, ?, ?, ?)
                 """,
-                (config.SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS, config.SENTINEL_DEFAULT_HORIZON_HOURS),
+                (
+                    config.SENTINEL_PRESETS.get(config.SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS, "custom"),
+                    config.SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS,
+                    config.SENTINEL_DEFAULT_HORIZON_HOURS,
+                    json.dumps(config.SENTINEL_ALERT_RISK_LEVELS),
+                ),
             )
             conn.execute("INSERT OR IGNORE INTO sentinel_catalog_meta (id) VALUES (1)")
             if "freshness" not in {r[1] for r in conn.execute("PRAGMA table_info(sentinel_internal_alerts)")}:

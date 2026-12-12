@@ -33,6 +33,7 @@ else:
 os.environ["SENTINEL_DB_PATH"] = str(Path(_tmp_dir) / "sentinel_state.db")
 os.environ["TELEGRAM_BOT_TOKEN"] = ""
 os.environ["KESSLER_DEMO_ACCESS_CODE"] = ""
+os.environ["KESSLER_REQUIRE_AUTH"] = "0"
 
 
 @pytest.fixture(autouse=True)

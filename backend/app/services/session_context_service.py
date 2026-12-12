@@ -1,4 +1,3 @@
-import os
 import secrets
 import threading
 from collections import OrderedDict
@@ -6,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Sequence, Tuple
 
+from app.config import _parse_int_env
 from app.models.decision_support import (
     ClarificationPrompt,
     ConversationTurnRecord,
@@ -33,10 +33,10 @@ class SessionStoreConfig:
 
 def load_session_config() -> SessionStoreConfig:
     return SessionStoreConfig(
-        max_sessions=max(1, int(os.getenv("KESSLER_SESSION_MAX_COUNT", "128"))),
-        max_turns=max(1, min(50, int(os.getenv("KESSLER_SESSION_MAX_TURNS", "12")))),
-        idle_ttl_seconds=max(10, int(os.getenv("KESSLER_SESSION_IDLE_TTL_SECONDS", "1800"))),
-        max_memory_bytes=max(65536, int(os.getenv("KESSLER_SESSION_MAX_MEMORY_BYTES", str(4 * 1024 * 1024)))),
+        max_sessions=_parse_int_env("KESSLER_SESSION_MAX_COUNT", "128", 1),
+        max_turns=_parse_int_env("KESSLER_SESSION_MAX_TURNS", "12", 1, 50),
+        idle_ttl_seconds=_parse_int_env("KESSLER_SESSION_IDLE_TTL_SECONDS", "1800", 10),
+        max_memory_bytes=_parse_int_env("KESSLER_SESSION_MAX_MEMORY_BYTES", "4194304", 65536),
     )
 
 

@@ -17,7 +17,7 @@ Built for a 48-hour hackathon.
 
 ```powershell
 # 1. Navigate to the backend directory
-cd Kessler\backend
+cd backend
 
 # 2. Create a virtual environment
 python -m venv venv
@@ -29,7 +29,7 @@ python -m venv venv
 pip install -r requirements.txt
 
 # 5. Copy the example env file
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 
 # 6. Start the server
 uvicorn app.main:app --reload
@@ -37,6 +37,28 @@ uvicorn app.main:app --reload
 # 7. Open the API docs
 # Navigate to http://127.0.0.1:8000/docs
 ```
+
+## Environment setup
+
+Start from the repository root. On macOS or Linux use `python3 -m venv venv`
+inside backend, `source venv/bin/activate` and `cp -n .env.example .env`.
+In a second terminal run `cd frontend`, `npm ci` and `npm run dev`.
+The optional frontend template leaves the API base empty for the Vite proxy
+on localhost port 5173 targeting 127.0.0.1 port 8000. Vite values are public
+and applied at build time. Restart after edits.
+
+Process variables override backend/.env, which overrides code defaults.
+Keep one assignment per key. Omit optional overrides instead of leaving
+numbers or booleans blank. Keep existing credentials and catalog preferences.
+Older templates may pin legacy sampling or screening limits. Compare with
+backend/.env.example before changing them. Omit KESSLER_CACHE_DB_PATH for
+automatic expanded-master detection. AI_MODEL_ID selects an installed model.
+Telegram management and imports require KESSLER_DEMO_ACCESS_CODE. Set
+TELEGRAM_BOT_TOKEN only on the backend and pair via Sentinel. Existing
+watchlists, schedules and alert preferences stay in the Sentinel database.
+An empty offline catalog returns 503 from /ready. For public deployments
+follow [the deployment guide](backend/DEPLOYMENT.md).
+Run `python -m pytest tests/test_environment.py` from backend to check configuration.
 
 ## API Endpoints
 
@@ -67,7 +89,7 @@ python -m pytest tests/test_orbits.py -v -m live -s
 
 ## Orbital Propagation & Reliability (Step 2)
 
-- **Cache & Provider Protections**: Per-category `RLock` synchronization with **persistent SQLite caching** (`KESSLER_CACHE_DB_PATH=data/kessler_cache.db`) preserves orbital records, retrieval timestamps, refresh intervals, and failure cooldowns across restarts. Enforces a 2-hour (`CACHE_DURATION_SECONDS >= 7200`) minimum refresh interval and failure cooldown (`CELESTRAK_FAILURE_COOLDOWN_SECONDS=300`, respecting `Retry-After` headers). Expired cached data is served immediately without blocking while a background refresh runs; failed or "not updated" refreshes retain existing records.
+- **Cache & Provider Protections**: Per-category `RLock` synchronization with **persistent SQLite caching** (optional `KESSLER_CACHE_DB_PATH` override) preserves orbital records, retrieval timestamps, refresh intervals, and failure cooldowns across restarts. Enforces a 2-hour (`CACHE_DURATION_SECONDS >= 7200`) minimum refresh interval and failure cooldown (`CELESTRAK_FAILURE_COOLDOWN_SECONDS=300`, respecting `Retry-After` headers). Expired cached data is served immediately without blocking while a background refresh runs; failed or "not updated" refreshes retain existing records.
 - **Offline Demonstration Mode**: Set `KESSLER_OFFLINE_MODE=1` (and optionally `KESSLER_DEMO_REFERENCE_TIME=2026-11-27T15:15:00Z`) to run completely offline from persisted or imported (`export_dataset` / `import_dataset`) datasets without contacting CelesTrak. API responses expose `data_source_status` (`live`, `persisted`, `stale`, `demonstration`, `unavailable`), `offline_mode`, and `reference_time_mode`.
 - **API Behavior**: `/api/orbits/*` endpoints return GCRS Cartesian positions (`km`), GCRS velocities (`km/s`), and WGS84 geodetic coordinates (`latitude_deg`, `longitude_deg`, `altitude_km`). Returns `404` when an object is confirmed untracked, `422` for invalid parameters or known-object propagation failures, and `503` when incomplete/unavailable provider data prevents lookup or propagation.
 - **Orbital Element Age**: `orbital_epoch` (explicit UTC), `retrieved_at`, and `calculation_timestamp_utc` remain distinct. Elements older than `ORBIT_EPOCH_AGE_WARNING_DAYS` (default `7` days, a development heuristic) at either end of a prediction window emit accuracy warnings.
@@ -126,7 +148,7 @@ python -m pytest tests/test_orbits.py -v -m live -s
   - `POST /api/ai/decision-support` — conversational Flight Director (`DecisionSupportRequest` -> `DecisionSupportResponse` with `resolved_intent`, `outcome_status`, `direct_answer`, `authoritative_facts`, `ai_interpretation`, `risk_summary`, `modeled_constraint_outcome`, `candidate_comparison`, `resolved_citations`, `is_abstention`, and `provenance`).
   - `GET /api/ai/sessions/{session_id}` / `DELETE /api/ai/sessions/{session_id}` — multi-turn session context inspection and cleanup.
 - **Key Configuration**:
-  - `AI_ENABLED` (`0` default), `AI_PROVIDER` (`ollama`), `AI_MODEL` (`qwen3:4b-instruct`), `AI_BASE_URL` (`http://127.0.0.1:11434`), `AI_TOTAL_DEADLINE_SECONDS`, `KESSLER_CACHE_DB_PATH` (optional path override for isolated verification copies without modifying `data/kessler_cache.db` or `data/kessler_cache_backup.db`).
+  - `AI_ENABLED` (`0` default), `AI_PROVIDER` (`ollama`), `AI_MODEL_ID` (`qwen3:4b-instruct`), `AI_BASE_URL` (`http://127.0.0.1:11434`), `AI_TOTAL_DEADLINE_SECONDS`, `KESSLER_CACHE_DB_PATH` (optional path override for isolated verification copies without modifying `data/kessler_cache.db` or `data/kessler_cache_backup.db`).
 - **Step 6 Final Verification Snapshot (Hackathon Closure)**:
   - **Offline regression**: `213` passed initially; remaining `2` passed after removing the database environment override.
   - **Unified runtime verification (`phase6-verify`)**: `30/33`.

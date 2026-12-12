@@ -6,11 +6,11 @@ The Kessler backend is a standalone FastAPI + Skyfield + SciPy + RAG + AI Flight
 
 ## 1. Recommended Cloud Architecture (Vercel + AWS EC2)
 
-- **Frontend (Vercel):** Deploy `frontend/` using [vercel.json](file:///E:/Kessler/frontend/vercel.json) (`npm run build`, `dist/` output, SPA rewrites excluding `/cesium/*`, `/assets/*`, `/models/*`, immutable cache headers for Cesium static assets).
+- **Frontend (Vercel):** Deploy `frontend/` using [vercel.json](../frontend/vercel.json) (`npm run build`, `dist/` output, SPA rewrites excluding `/cesium/*`, `/assets/*`, `/models/*`, immutable cache headers for Cesium static assets).
   - Set Vercel environment variables:
     - `VITE_API_BASE_URL=https://api.your-domain.example` (no trailing slash)
     - `VITE_DEFAULT_POSITIONS_LIMIT=2000`
-- **Backend (AWS EC2 / Docker):** Deploy via [docker-compose.prod.yml](file:///E:/Kessler/docker-compose.prod.yml) and [Dockerfile](file:///E:/Kessler/backend/Dockerfile) behind Nginx or Caddy terminating TLS (`https://api.your-domain.example` -> `127.0.0.1:8000`).
+- **Backend (AWS EC2 / Docker):** Deploy via [docker-compose.prod.yml](../docker-compose.prod.yml) and [Dockerfile](./Dockerfile) behind Nginx or Caddy terminating TLS (`https://api.your-domain.example` -> `127.0.0.1:8000`).
   - **Single-Worker Requirement:** Always run Uvicorn with `--workers 1`. Session context, simulation scenarios, avoidance results, and background collision job queues are stored in-memory within the single process.
 
 ---
@@ -38,7 +38,24 @@ The Kessler backend is a standalone FastAPI + Skyfield + SciPy + RAG + AI Flight
 
 ## 3. Secure Production Environment Variables (`backend/.env.prod`)
 
+Create this private file before running Compose. Set a unique high-entropy ASCII
+access code and the real frontend origin. Compose enforces authentication,
+disabled docs, disabled forced refresh and port 8000 over env_file settings.
+For a public tunnel without Compose use the same protections and start Uvicorn
+with `--workers 1 --no-proxy-headers`. Trust only the actual proxy peer IPs.
+The public health and readiness probes remain available. Grant the container
+user write access to the data mount. Back up Sentinel state alongside the cache.
+Keep AI disabled until one provider is configured. The optional Ollama service
+shares backend loopback. Pull models inside the service with
+`docker compose -f docker-compose.prod.yml exec ollama ollama pull qwen3:4b-instruct`.
+
 ```env
+KESSLER_REQUIRE_AUTH=1
+KESSLER_DEMO_ACCESS_CODE=
+KESSLER_DISABLE_DOCS=1
+KESSLER_DISABLE_FORCE_REFRESH=1
+KESSLER_PUBLIC_RATE_LIMIT_PER_MINUTE=120
+
 # Catalog & Screening
 KESSLER_CACHE_DB_PATH=/app/data/kessler_expanded_master.db
 STARLINK_SAMPLE_SIZE=500
@@ -55,21 +72,23 @@ COLLISION_BG_MAX_HORIZON_HOURS=168
 KESSLER_CORS_ORIGINS=https://your-kessler-app.vercel.app
 KESSLER_MAX_REQUEST_BODY_BYTES=1048576
 
+# Set AI_ENABLED=1 and AI_ALLOW_REMOTE_INFERENCE=1 only for a configured remote provider.
 # Option A: Cloud OpenAI-Compatible AI Provider (recommended for 4 GB EC2)
-AI_ENABLED=1
+AI_ENABLED=0
 AI_PROVIDER=openai_compatible
-AI_ALLOW_REMOTE_INFERENCE=1
+AI_ALLOW_REMOTE_INFERENCE=0
 AI_MODEL_ID=your-model-id
 AI_BASE_URL=https://api.your-provider.example/v1
 AI_API_KEY=<set-secret-on-server-only>
 AI_READ_TIMEOUT_SECONDS=60
 AI_TOTAL_DEADLINE_SECONDS=75
 
+# For local AI replace option A, clear AI_API_KEY and set AI_ENABLED=1.
 # Option B: Self-Hosted Ollama (--profile local-ai; requires >= 8-16 GB RAM)
 # AI_PROVIDER=ollama
 # AI_ALLOW_REMOTE_INFERENCE=0
 # AI_MODEL_ID=qwen3:4b-instruct
-# AI_BASE_URL=http://ollama:11434
+# AI_BASE_URL=http://127.0.0.1:11434
 # AI_READ_TIMEOUT_SECONDS=120
 # AI_TOTAL_DEADLINE_SECONDS=120
 ```

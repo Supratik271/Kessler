@@ -47,7 +47,6 @@ logger = logging.getLogger("kessler")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Pre-load satellite data on startup so the first request is fast."""
-    import os
     from app.services import collision_service, llm_service, optimization_service, satellite_service, secondary_screening_service, session_context_service
 
     collision_service.ensure_collision_executor()
@@ -55,7 +54,7 @@ async def lifespan(app: FastAPI):
     llm_service.initialize_llm_service(allow_invalid_startup=True)
     session_context_service.initialize_session_store()
 
-    if os.getenv("KESSLER_SKIP_PRELOAD") != "1":
+    if not app_config.skip_preload():
         logger.info("Kessler starting up — loading persistent satellite cache …")
         db_warnings = satellite_service.load_persisted_cache()
         for w in db_warnings:
