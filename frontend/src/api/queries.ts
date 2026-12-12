@@ -4,13 +4,18 @@ import {
   fetchAiStatus,
   fetchCollisionSummary,
   fetchHealth,
+  fetchInternalSentinelAlerts,
   fetchKnowledgeStatus,
   fetchOrbitPositions,
   fetchOrbitTrajectory,
   fetchReadiness,
   fetchSatelliteSummary,
   fetchSatellites,
+  fetchSentinelAlerts,
+  fetchSentinelStatus,
+  fetchSentinelWatchlist,
   fetchSingleOrbitPosition,
+  fetchTelegramStatus,
 } from '@/api/endpoints';
 import { frontendEnv } from '@/lib/env';
 import type { SatelliteCategory } from '@/types/api';
@@ -30,6 +35,11 @@ export const kesslerQueryKeys = {
   knowledgeStatus: ['kessler', 'knowledge', 'status'] as const,
   readiness: ['kessler', 'readiness'] as const,
   collisionSummary: ['kessler', 'collisions', 'summary'] as const,
+  sentinelStatus: ['kessler', 'sentinel', 'status'] as const,
+  sentinelWatchlist: ['kessler', 'sentinel', 'watchlist'] as const,
+  sentinelTelegram: ['kessler', 'sentinel', 'telegram'] as const,
+  sentinelAlerts: ['kessler', 'sentinel', 'alerts'] as const,
+  sentinelInternalAlerts: ['kessler', 'sentinel', 'internal-alerts'] as const,
 };
 
 function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -170,5 +180,59 @@ export function useCollisionSummaryQuery() {
     queryFn: ({ signal }) => fetchCollisionSummary(signal),
     retry: false,
     staleTime: 20000,
+  });
+}
+
+
+export function useSentinelStatusQuery(enabled = true) {
+  return useQuery({
+    queryKey: kesslerQueryKeys.sentinelStatus,
+    queryFn: ({ signal }) => fetchSentinelStatus(signal),
+    enabled,
+    retry: shouldRetry,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current?.worker_state === 'scanning') return 3000;
+      return current?.monitoring_enabled ? Math.min(15000, Math.max(3000, current.scan_interval_seconds * 1000)) : false;
+    },
+  });
+}
+
+export function useSentinelWatchlistQuery(enabled = true) {
+  return useQuery({
+    queryKey: kesslerQueryKeys.sentinelWatchlist,
+    queryFn: ({ signal }) => fetchSentinelWatchlist(signal),
+    enabled,
+    retry: shouldRetry,
+  });
+}
+
+export function useSentinelTelegramQuery(enabled = true) {
+  return useQuery({
+    queryKey: kesslerQueryKeys.sentinelTelegram,
+    queryFn: ({ signal }) => fetchTelegramStatus(signal),
+    enabled,
+    retry: shouldRetry,
+  });
+}
+
+export function useSentinelAlertsQuery(enabled = true) {
+  return useQuery({
+    queryKey: kesslerQueryKeys.sentinelAlerts,
+    queryFn: ({ signal }) => fetchSentinelAlerts(signal),
+    refetchInterval: 15000,
+    enabled,
+    retry: shouldRetry,
+  });
+}
+
+export function useSentinelInternalAlertsQuery(enabled = true) {
+  return useQuery({
+    queryKey: kesslerQueryKeys.sentinelInternalAlerts,
+    queryFn: ({ signal }) => fetchInternalSentinelAlerts(signal),
+    enabled,
+    retry: false,
+    refetchInterval: 20000,
+    refetchIntervalInBackground: false,
   });
 }

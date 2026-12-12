@@ -324,6 +324,7 @@ export function computeOsculatingElementsFromGcrs(
 export function formatCategoryLabel(category: string | null | undefined): string {
   if (category === 'iss') return 'ISS';
   if (category === 'starlink') return 'Starlink';
+  if (category === 'payload') return 'Payload';
   if (category === 'debris') return 'Debris';
   return 'Object';
 }

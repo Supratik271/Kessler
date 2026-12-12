@@ -27,6 +27,7 @@ from app.routers.maneuver_router import router as maneuver_router
 from app.routers.orbit_router import router as orbit_router
 from app.routers.risk_router import router as risk_router
 from app.routers.satellite_router import router as satellite_router
+from app.routers.sentinel_router import router as sentinel_router
 from app.routers.simulation_router import router as simulation_router
 
 # ---------------------------------------------------------------------------
@@ -77,8 +78,13 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("Kessler starting up — preload skipped (KESSLER_SKIP_PRELOAD=1).")
 
+    from app.services import sentinel_service
+
+    sentinel_service.restore_sentinel_on_startup()
+
     yield  # application runs
 
+    sentinel_service.shutdown_sentinel()
     secondary_screening_service.shutdown_secondary_screening()
     from app.services import kb_retrieval_service
 
@@ -274,6 +280,7 @@ app.include_router(risk_router)
 app.include_router(maneuver_router)
 app.include_router(knowledge_router)
 app.include_router(simulation_router)
+app.include_router(sentinel_router)
 
 
 # ---------------------------------------------------------------------------

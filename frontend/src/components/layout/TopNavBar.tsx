@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   BarChart3,
+  Bell,
   Bot,
   Check,
   ChevronDown,
@@ -15,10 +16,12 @@ import {
   Menu,
   MoreHorizontal,
   Orbit,
+  Radio,
   Search,
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { acknowledgeInternalSentinelAlert, fetchInternalSentinelAlerts } from '@/api/endpoints';
 import { MOTION_EASE } from '@/components/ui/motion';
 import { Badge, Button } from '@/components/ui/primitives';
 import { DAYLIGHT } from '@/lib/airglow';
@@ -32,6 +35,7 @@ import type {
   DataFreshness,
   DataSourceStatus,
   HealthResponse,
+  InternalDashboardAlert,
   KnowledgeStatusResponse,
   ReadinessResponse,
   SatelliteSummaryResponse,
@@ -65,6 +69,7 @@ const PRIMARY_NAV_ITEMS: NavItemDef[] = [
 ];
 
 const MORE_NAV_ITEMS: NavItemDef[] = [
+  { id: 'sentinel', label: 'Sentinel', icon: Radio },
   { id: 'simulation-lab', label: 'Simulation Lab', icon: Activity },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'reports', label: 'Reports', icon: FileText },
@@ -97,9 +102,34 @@ export function TopNavBar({
   const prefersReduced = useReducedMotion();
   const helpDialogRef = useRef<HTMLDialogElement | null>(null);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
+  const alertsContainerRef = useRef<HTMLDivElement | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [internalAlerts, setInternalAlerts] = useState<InternalDashboardAlert[]>([]);
+  const unackCount = internalAlerts.filter((a) => !a.acknowledged).length;
+
+  useEffect(() => {
+    let active = true;
+    const loadAlerts = () => {
+      void fetchInternalSentinelAlerts()
+        .then((rows) => {
+          if (active && Array.isArray(rows)) {
+            setInternalAlerts(rows);
+          }
+        })
+        .catch(() => {
+          // Sentinel disabled or offline in isolated tests
+        });
+    };
+    loadAlerts();
+    const id = window.setInterval(loadAlerts, 20000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     const active = [...PRIMARY_NAV_ITEMS, ...MORE_NAV_ITEMS].find((n) => n.id === activeTab);
@@ -107,15 +137,19 @@ export function TopNavBar({
   }, [activeTab]);
 
   useEffect(() => {
-    if (!moreOpen) return undefined;
+    if (!moreOpen && !alertsOpen) return undefined;
     const onPointerDown = (e: MouseEvent) => {
-      if (moreContainerRef.current && !moreContainerRef.current.contains(e.target as Node)) {
+      if (moreOpen && moreContainerRef.current && !moreContainerRef.current.contains(e.target as Node)) {
         setMoreOpen(false);
+      }
+      if (alertsOpen && alertsContainerRef.current && !alertsContainerRef.current.contains(e.target as Node)) {
+        setAlertsOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMoreOpen(false);
+        setAlertsOpen(false);
       }
     };
     window.addEventListener('mousedown', onPointerDown);
@@ -460,8 +494,113 @@ export function TopNavBar({
           </div>
         </nav>
 
-        {/* Right: Single Search Control (Ctrl+K) + Mobile Drawer Trigger */}
+        {/* Right: Internal Alert Bell + Single Search Control (Ctrl+K) + Mobile Drawer Trigger */}
         <div className="flex items-center gap-2 shrink-0">
+          <div ref={alertsContainerRef} className="relative">
+            <Button
+              size="md"
+              variant="default"
+              aria-label="Sentinel alerts"
+              aria-expanded={alertsOpen}
+              onClick={() => setAlertsOpen((v) => !v)}
+              className="relative px-3"
+            >
+              <Bell className="h-4 w-4 text-[#0B1220]" aria-hidden="true" />
+              {unackCount > 0 ? (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C81E4B] px-1.5 font-mono text-[11px] font-semibold text-white">
+                  {unackCount}
+                </span>
+              ) : null}
+            </Button>
+            {alertsOpen ? (
+              <div
+                role="dialog"
+                aria-label="Sentinel internal alerts"
+                className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-[#0B1220]/16 bg-[#FFFFFF] p-3 shadow-xl z-50"
+              >
+                <div className="flex items-center justify-between border-b border-[#0B1220]/10 pb-2">
+                  <span className="text-xs font-semibold text-[#0B1220]">
+                    Sentinel Alerts ({unackCount} unread)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAlertsOpen(false);
+                      handleSelectTab('sentinel');
+                    }}
+                    className="text-xs font-medium text-[#0B7A5C] hover:underline cursor-pointer"
+                  >
+                    Open Sentinel
+                  </button>
+                </div>
+                <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                  {internalAlerts.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[#3B4558]">
+                      No HIGH or CRITICAL alerts recorded.
+                    </p>
+                  ) : (
+                    internalAlerts.slice(0, 10).map((al) => (
+                      <div
+                        key={al.alert_id}
+                        className={cn(
+                          'rounded-xl border p-2.5 text-xs',
+                          al.acknowledged
+                            ? 'border-[#0B1220]/10 bg-[#F3F5F9]/60'
+                            : 'border-[#C81E4B]/30 bg-[#FFF1F4]/60',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-semibold text-[#0B1220] truncate">
+                            {al.primary_name} (NORAD {al.primary_norad_id}) vs {al.secondary_name} (NORAD {al.secondary_norad_id})
+                          </span>
+                          <Badge tone={al.risk_level === 'CRITICAL' ? 'rose' : 'coral'}>
+                            {al.risk_level}
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#3B4558]">
+                          <span>{al.miss_distance_km.toFixed(3)} km</span>
+                          <span>•</span>
+                          <span>{formatUtcTimestamp(al.tca_utc)}</span>
+                          <span>Data freshness {al.freshness}</span>
+                          {al.is_archived_demo ? <Badge tone="amber">SIMULATED</Badge> : <Badge tone="neutral">LIVE</Badge>}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAlertsOpen(false);
+                              handleSelectTab('sentinel');
+                            }}
+                            className="text-[11px] font-medium text-[#0B7A5C] hover:underline cursor-pointer"
+                          >
+                            Inspect &amp; Maneuver
+                          </button>
+                          {!al.acknowledged ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void acknowledgeInternalSentinelAlert(al.alert_id).then((updated) =>
+                                  setInternalAlerts((prev) =>
+                                    prev.map((row) => (row.alert_id === updated.alert_id ? updated : row)),
+                                  ),
+                                );
+                              }}
+                              className="rounded-md border border-[#0B1220]/20 bg-white px-2 py-0.5 text-[11px] font-medium text-[#0B1220] hover:bg-[#F3F5F9] cursor-pointer"
+                            >
+                              Acknowledge
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#3B4558]">Acknowledged</span>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <Button
             size="md"
             variant="default"

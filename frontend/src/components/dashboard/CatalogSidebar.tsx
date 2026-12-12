@@ -29,12 +29,14 @@ interface CatalogSidebarProps {
 const CATEGORY_ORDER: Record<SatelliteCategory, number> = {
   iss: 0,
   starlink: 1,
-  debris: 2,
+  payload: 2,
+  debris: 3,
 };
 
 const CATEGORY_GLYPH: Record<SatelliteCategory, { glyph: string; glyphClass: string }> = {
   iss: { glyph: '○', glyphClass: 'text-[#946200]' },
   starlink: { glyph: '△', glyphClass: 'text-[#2F4BC0]' },
+  payload: { glyph: '+', glyphClass: 'text-[#0B7A5C]' },
   debris: { glyph: '×', glyphClass: 'text-[#C2410C]' },
 };
 

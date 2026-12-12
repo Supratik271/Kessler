@@ -151,13 +151,13 @@ export function AnalyticsView({
 
   const shellHistogram = useMemo(() => {
     const bins = [
-      { shell: '<350 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '350-450 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '450-550 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '550-650 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '650-750 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '750-850 km', iss: 0, starlink: 0, debris: 0 },
-      { shell: '>850 km', iss: 0, starlink: 0, debris: 0 },
+      { shell: '<350 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '350-450 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '450-550 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '550-650 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '650-750 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '750-850 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
+      { shell: '>850 km', iss: 0, starlink: 0, payload: 0, debris: 0 },
     ];
     for (const item of regimeCohort) {
       if (item.altitudeKm === null) continue;
@@ -171,6 +171,7 @@ export function AnalyticsView({
   const inclinationScatter = useMemo(() => {
     const iss: Array<{ noradId: number; name: string; altitudeKm: number; inclinationDeg: number }> = [];
     const starlink: typeof iss = [];
+    const payload: typeof iss = [];
     const debris: typeof iss = [];
     for (const item of cohort) {
       const inc = item.record.inclination;
@@ -183,9 +184,10 @@ export function AnalyticsView({
       };
       if (item.record.category === 'iss') iss.push(pt);
       else if (item.record.category === 'starlink') starlink.push(pt);
+      else if (item.record.category === 'payload') payload.push(pt);
       else debris.push(pt);
     }
-    return { iss, starlink, debris };
+    return { iss, starlink, payload, debris };
   }, [cohort]);
 
   const latSpeedScatter = useMemo(() => {
@@ -327,6 +329,7 @@ export function AnalyticsView({
                       ['all', 'All'],
                       ['iss', 'ISS'],
                       ['starlink', 'Starlink'],
+                      ['payload', 'Payload'],
                       ['debris', 'Debris'],
                     ] as const
                   ).map(([key, label]) => (
@@ -429,6 +432,7 @@ export function AnalyticsView({
                     <Legend wrapperStyle={{ fontSize: '14px', color: DAYLIGHT.text }} />
                     <Bar dataKey="iss" name="ISS" stackId="a" fill={AIRGLOW_CATEGORY.iss.color} isAnimationActive={animateCharts} animationDuration={320} />
                     <Bar dataKey="starlink" name="Starlink" stackId="a" fill={AIRGLOW_CATEGORY.starlink.color} isAnimationActive={animateCharts} animationDuration={320} />
+                    <Bar dataKey="payload" name="Payload" stackId="a" fill="#0B7A5C" isAnimationActive={false} />
                     <Bar dataKey="debris" name="Debris" stackId="a" fill={AIRGLOW_CATEGORY.debris.color} isAnimationActive={animateCharts} animationDuration={320} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -497,6 +501,7 @@ export function AnalyticsView({
                         }
                       }}
                     />
+                    <Scatter name="Payload" data={inclinationScatter.payload} fill="#0B7A5C" isAnimationActive={false} />
                     <Scatter
                       name="Debris"
                       data={inclinationScatter.debris}

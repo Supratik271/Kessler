@@ -54,6 +54,7 @@ import { cn } from '@/lib/utils';
 const SPACE_CATEGORY = {
   iss: { color: DAYLIGHT.gold },
   starlink: { color: DAYLIGHT.cobalt },
+  payload: { color: DAYLIGHT.cobalt },
   debris: { color: DAYLIGHT.debris },
 } as const;
 import {
@@ -489,7 +490,7 @@ export function CesiumGlobe({
   const activeLodObjectsRef = useRef<
     Array<{
       noradId: number;
-      category: 'iss' | 'starlink' | 'debris';
+      category: SatelliteCategory;
       isSelected: boolean;
       isSecondary: boolean;
       cart: Cartesian3;
@@ -503,7 +504,7 @@ export function CesiumGlobe({
   const landingTargetRef = useRef<number>(landingProgress);
   const landingSmoothedRef = useRef<number>(landingProgress);
   const wakeLandingLoopRef = useRef<() => void>(() => {});
-  const markerAtlasRef = useRef<Record<'iss' | 'starlink' | 'debris' | 'selected' | 'partner', string> | null>(
+  const markerAtlasRef = useRef<Record<SatelliteCategory | 'selected' | 'partner', string> | null>(
     null,
   );
   const specialPointsRef = useRef<PointPrimitiveCollection | null>(null);
@@ -649,6 +650,7 @@ export function CesiumGlobe({
       markerAtlasRef.current = {
         iss: createCategoryMarkerDataUrl('iss'),
         starlink: createCategoryMarkerDataUrl('starlink'),
+        payload: createCategoryMarkerDataUrl('starlink'),
         debris: createCategoryMarkerDataUrl('debris'),
         selected: createCategoryMarkerDataUrl('selected'),
         partner: createCategoryMarkerDataUrl('partner'),
@@ -1350,7 +1352,7 @@ export function CesiumGlobe({
     const activeBbIds = new Set<number>();
     const activeLodList: Array<{
       noradId: number;
-      category: 'iss' | 'starlink' | 'debris';
+      category: SatelliteCategory;
       isSelected: boolean;
       isSecondary: boolean;
       cart: Cartesian3;
@@ -1564,7 +1566,7 @@ export function CesiumGlobe({
         const wantsModelRange =
           prevTier === 'model' ? camDist <= LOD_MODEL_EXIT_METERS : camDist <= LOD_MODEL_ENTER_METERS;
         if (modelAllowed && spec && wantsModelRange && curVariant !== 'landing') {
-          if (!mEntry && obj.category !== 'debris') {
+          if (!mEntry && (obj.category === 'iss' || obj.category === 'starlink')) {
             const token = ++modelTokenSeqRef.current;
             mEntry = {
               model: null,

@@ -20,6 +20,7 @@ import { FlightDirectorView } from '@/components/dashboard/FlightDirectorView';
 import { ManeuversView } from '@/components/dashboard/ManeuversView';
 import { OverviewShowcase } from '@/components/dashboard/OverviewShowcase';
 import { ReportsView } from '@/components/dashboard/ReportsView';
+import { SentinelView } from '@/components/dashboard/SentinelView';
 import { SimulationLabView } from '@/components/dashboard/SimulationLabView';
 import { CesiumGlobe } from '@/components/globe/CesiumGlobe';
 import { GlobeErrorBoundary } from '@/components/globe/GlobeErrorBoundary';
@@ -362,6 +363,8 @@ function DashboardShell() {
                   <ConjunctionsView satellites={satellites} />
                 ) : activeTab === 'maneuvers' ? (
                   <ManeuversView />
+                ) : activeTab === 'sentinel' ? (
+                  <SentinelView satellites={satellites} />
                 ) : activeTab === 'simulation-lab' ? (
                   <SimulationLabView />
                 ) : activeTab === 'flight-director' ? (

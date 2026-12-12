@@ -412,9 +412,9 @@ def _validate_screening_params(
     norm_cat: Optional[str] = None
     if category_filter is not None:
         norm_cat = category_filter.strip().lower()
-        if norm_cat not in {"iss", "starlink", "debris"}:
+        if norm_cat not in {"iss", "starlink", "payload", "debris"}:
             raise InvalidParametersError(
-                f"Unknown category '{category_filter}'. Valid values: iss, starlink, debris."
+                f"Unknown category '{category_filter}'. Valid values: iss, starlink, payload, debris."
             )
 
     if mode == ScreeningMode.SINGLE_VS_ALL and target_norad_id is None:
@@ -456,7 +456,8 @@ def _select_objects_and_pairs(
     debris_recs = records_by_cat.get(SatelliteCategory.DEBRIS, [])
 
     all_available_by_id: Dict[int, SatelliteRecord] = {}
-    for rec in iss_recs + starlink_recs + debris_recs:
+    payloads = records_by_cat.get(SatelliteCategory.PAYLOAD, [])
+    for rec in iss_recs + starlink_recs + debris_recs + payloads:
         if rec.norad_cat_id not in all_available_by_id:
             all_available_by_id[rec.norad_cat_id] = rec
     available_count = len(all_available_by_id)
@@ -486,6 +487,12 @@ def _select_objects_and_pairs(
         else:
             required_cats = [SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS]
 
+    if category_filter == "payload":
+        required_cats = [SatelliteCategory.PAYLOAD]
+        if mode == ScreeningMode.SATELLITES_VS_DEBRIS:
+            required_cats.append(SatelliteCategory.DEBRIS)
+    elif payloads and not category_filter:
+        required_cats.append(SatelliteCategory.PAYLOAD)
     missing_required_cat = any(not records_by_cat.get(cat) for cat in required_cats)
 
     for cat in required_cats:
@@ -497,7 +504,7 @@ def _select_objects_and_pairs(
         assert target_norad_id is not None
         target_rec = all_available_by_id.get(target_norad_id)
         if target_rec is None:
-            all_populated = all(bool(records_by_cat.get(c)) for c in SatelliteCategory)
+            all_populated = all(bool(records_by_cat.get(c)) for c in satellite_service._cache)
             if not all_populated:
                 raise ProviderUnavailableError(
                     f"Cannot verify whether NORAD {target_norad_id} is tracked because orbital data is incomplete."
@@ -526,10 +533,10 @@ def _select_objects_and_pairs(
     elif mode == ScreeningMode.SATELLITES_VS_DEBRIS:
         sat_cats = (
             [SatelliteCategory(category_filter)]
-            if category_filter in {"iss", "starlink"}
+            if category_filter in {"iss", "starlink", "payload"}
             else [SatelliteCategory.ISS, SatelliteCategory.STARLINK]
         )
-        sat_recs: List[SatelliteRecord] = []
+        sat_recs: List[SatelliteRecord] = list(payloads) if not category_filter else []
         for c in sat_cats:
             sat_recs.extend(records_by_cat.get(c, []))
         if not sat_recs or not debris_recs:
@@ -559,10 +566,10 @@ def _select_objects_and_pairs(
     elif mode == ScreeningMode.SATELLITES_VS_SATELLITES:
         sat_cats = (
             [SatelliteCategory(category_filter)]
-            if category_filter in {"iss", "starlink"}
+            if category_filter in {"iss", "starlink", "payload"}
             else [SatelliteCategory.ISS, SatelliteCategory.STARLINK]
         )
-        sat_recs = []
+        sat_recs = list(payloads) if not category_filter else []
         for c in sat_cats:
             sat_recs.extend(records_by_cat.get(c, []))
         if not sat_recs:
@@ -623,8 +630,10 @@ def _compute_window_and_memory_budget(
     num_objects: int,
     num_pairs: int,
     num_times: int,
+    imported_count: int = 0,
 ) -> Tuple[int, int]:
-    if num_objects > COLLISION_MAX_OBJECTS:
+    from app.services.import_service import CAPACITY
+    if num_objects > COLLISION_MAX_OBJECTS + min(imported_count, CAPACITY):
         raise InvalidParametersError(
             f"Selected object count ({num_objects}) exceeds COLLISION_MAX_OBJECTS ({COLLISION_MAX_OBJECTS}). "
             f"Apply a category filter or target_norad_id."
@@ -2414,7 +2423,7 @@ def _build_metadata_digest(
     payload = (
         tuple(
             (c.value, origins_by_cat.get(c, DataSourceStatus.UNAVAILABLE).value)
-            for c in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS)
+            for c in SatelliteCategory
         ),
         tuple(snapshot_warnings),
         data_status.value,
@@ -2876,7 +2885,7 @@ def _run_screening_core(
     num_objects = len(selected)
     num_pairs = len(pairs)
     num_times = len(coarse_times)
-    window_t, pair_batch = _compute_window_and_memory_budget(num_objects, num_pairs, num_times)
+    window_t, pair_batch = _compute_window_and_memory_budget(num_objects, num_pairs, num_times, sum(r.imported for r in selected))
 
     candidates: List[Tuple[int, int, int, bool]] = []
     pairs_with_invalid = np.zeros(num_pairs, dtype=bool)
@@ -3243,11 +3252,19 @@ def screen_collisions(
     category_filter: Optional[str] = None,
     limit: int = COLLISION_DEFAULT_LIMIT,
     evaluator: Optional[StateEvaluator] = None,
+    max_horizon_hours: Optional[float] = None,
 ) -> CollisionScreenResponse:
     global _latest_completed_summary, _latest_completed_dataset_id, _latest_completed_scope
 
     norm_cat = _validate_screening_params(
-        mode, horizon_hours, step_seconds, threshold_km, limit, target_norad_id, category_filter
+        mode,
+        horizon_hours,
+        step_seconds,
+        threshold_km,
+        limit,
+        target_norad_id,
+        category_filter,
+        max_horizon_hours=max_horizon_hours,
     )
     start_utc, eval_ref_time, ref_time_mode, _ = _resolve_reference_and_start_time(start_time)
 
@@ -3337,8 +3354,10 @@ def screen_collisions(
         start_time=start_utc,
         duration_hours=horizon_hours,
         step_seconds=step_seconds,
+        max_duration_hours=max_horizon_hours,
+        max_samples=max(ORBIT_MAX_SAMPLES_PER_OBJECT, 20165) if max_horizon_hours else None,
     )
-    _compute_window_and_memory_budget(len(selected), len(pairs), len(coarse_times))
+    _compute_window_and_memory_budget(len(selected), len(pairs), len(coarse_times), sum(r.imported for r in selected))
 
     cache_key = _build_cache_key(
         dataset_id,
@@ -3594,6 +3613,9 @@ def get_latest_summary() -> LatestCollisionSummaryResponse:
             origins_by_cat[cat] = entry.data_origin
             warnings_by_cat[cat] = []
 
+    from app.services import import_service
+    records_by_cat, _ = satellite_service.select_deterministic_catalog(records_by_cat)
+    import_service.overlay(records_by_cat, import_service.records())
     is_older = False
     try:
         selected, _, _, _, _, _, _ = _select_objects_and_pairs(

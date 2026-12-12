@@ -140,7 +140,8 @@ def _estimate_pairs_count(
     iss = records_by_cat.get(SatelliteCategory.ISS, [])
     sl = records_by_cat.get(SatelliteCategory.STARLINK, [])
     deb = records_by_cat.get(SatelliteCategory.DEBRIS, [])
-    all_recs = iss + sl + deb
+    payloads = records_by_cat.get(SatelliteCategory.PAYLOAD, [])
+    all_recs = iss + sl + deb + payloads
     n_total = len(all_recs)
 
     if mode == ScreeningMode.ALL_PAIRS:
@@ -150,12 +151,12 @@ def _estimate_pairs_count(
             n = n_total
         return n, (n * max(0, n - 1)) // 2
 
+    n_sat = len(records_by_cat.get(SatelliteCategory(norm_cat), [])) if norm_cat else len(iss) + len(sl) + len(payloads)
     if mode == ScreeningMode.SATELLITES_VS_SATELLITES:
-        n = len(iss) + len(sl)
+        n = n_sat
         return n, (n * max(0, n - 1)) // 2
 
     if mode == ScreeningMode.SATELLITES_VS_DEBRIS:
-        n_sat = len(iss) + len(sl)
         n_deb = len(deb)
         return n_sat + n_deb, n_sat * n_deb
 
@@ -401,7 +402,6 @@ class ScreeningJobManager:
             max_duration_hours=COLLISION_BG_MAX_HORIZON_HOURS,
             max_samples=max(ORBIT_MAX_SAMPLES_PER_OBJECT, 20165),
         )
-        collision_service._compute_window_and_memory_budget(n_sel, est_pairs, len(coarse_times))
 
         # Compute deterministic dataset_id + dedup key (skip materializing pairs list at admission)
         selected_preview, _, available_count, filtered_out, snapshot_warnings, data_status, missing_required_cat = (
@@ -415,7 +415,9 @@ class ScreeningJobManager:
                 include_pairs=False,
             )
         )
-        # Note: _select_objects_and_pairs currently returns pairs; discard pairs immediately so queued jobs don't hold them
+        collision_service._compute_window_and_memory_budget(
+            n_sel, est_pairs, len(coarse_times), sum(r.imported for r in selected_preview)
+        )
         dataset_id = collision_service._compute_dataset_id(selected_preview)
         metadata_digest = collision_service._build_metadata_digest(
             origins_by_cat, snapshot_warnings, data_status, missing_required_cat, selected_preview

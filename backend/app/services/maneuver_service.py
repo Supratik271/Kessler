@@ -808,7 +808,7 @@ def build_simulation_context(
     )
 
     all_by_id: Dict[int, SatelliteRecord] = {}
-    for cat in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS):
+    for cat in SatelliteCategory:
         for r in records_by_cat.get(cat, []):
             if r.norad_cat_id not in all_by_id:
                 all_by_id[r.norad_cat_id] = r
@@ -816,7 +816,7 @@ def build_simulation_context(
     selected_all = sorted(all_by_id.values(), key=lambda r: (r.norad_cat_id, r.category.value))
     dataset_id = collision_service.compute_dataset_id(selected_all)
     snap_warnings: List[str] = []
-    for cat in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS):
+    for cat in SatelliteCategory:
         for w in warnings_by_cat.get(cat, []):
             if w not in snap_warnings:
                 snap_warnings.append(w)
@@ -835,7 +835,7 @@ def build_simulation_context(
         if prio in used_origins:
             data_status = prio
             break
-    missing_cat = any(not records_by_cat.get(c) for c in SatelliteCategory)
+    missing_cat = any(not records_by_cat.get(c) for c in satellite_service._cache)
     metadata_digest = collision_service._build_metadata_digest(
         origins_by_cat, snap_warnings, data_status, missing_cat, selected_all
     )

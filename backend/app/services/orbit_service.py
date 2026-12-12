@@ -421,7 +421,7 @@ def _ensure_records_loaded(
     """Load cached or fresh records from ``satellite_service``."""
     records, warnings, freshness = satellite_service.get_all_satellites(category=category)
     if not records:
-        if category and category.lower() not in {"iss", "starlink", "debris"}:
+        if category and category.lower() not in {"iss", "starlink", "debris", "payload"}:
             raise InvalidParametersError(
                 f"Unknown category '{category}'. Valid values: iss, starlink, debris."
             )
@@ -457,7 +457,8 @@ def calculate_positions(
     records, provider_warnings, cache_status = _ensure_records_loaded(category=category)
 
     total_available = len(records)
-    selected = records[:limit]
+    # Keep bounded imports visible even when the visualization samples the base catalog.
+    selected = sorted(records, key=lambda rec: not rec.imported)[:limit]
 
     positions: List[OrbitalPosition] = []
     failures: List[PropagationWarning] = []

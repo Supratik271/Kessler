@@ -20,6 +20,7 @@ import json
 import logging
 import math
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -524,16 +525,20 @@ def _fetch_csv(url: str) -> str:
     httpx.TimeoutException – on network timeout.
     httpx.RequestError     – for connection failures.
     """
+    response = _provider_get(url, "text/csv")
+    return "__CELESTRAK_NOT_UPDATED__" if response.status_code == 304 else response.text
+
+
+def _provider_get(url: str, accept: str, params=None) -> httpx.Response:
     headers = {
-        "Accept": "text/csv",
+        "Accept": accept,
         "Accept-Encoding": "gzip, deflate",  # prefer compressed responses
     }
     with httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS) as client:
-        response = client.get(url, headers=headers, follow_redirects=True)
-        if response.status_code == 304:
-            return "__CELESTRAK_NOT_UPDATED__"
-        response.raise_for_status()
-        return response.text
+        response = client.get(url, params=params, headers=headers, follow_redirects=True)
+        if response.status_code != 304 or accept != "text/csv":
+            response.raise_for_status()
+        return response
 
 
 # ---------------------------------------------------------------------------
@@ -793,7 +798,30 @@ def _fetch_and_parse_with_meta(
                 warnings.append(f"CelesTrak returned 404 for '{source_category}' — resource not found.")
                 allow_fallback = True
             elif code == 403:
-                warnings.append(f"CelesTrak returned 403 for '{source_category}' — access forbidden.")
+                body_text = (exc.response.text or "").strip() if hasattr(exc, "response") and exc.response is not None else ""
+                body_lower = body_text.lower()
+                snippet = " ".join(body_text.split())[:180]
+                if "not updated" in body_lower or "already up to date" in body_lower or "once every 2 hours" in body_lower:
+                    # Extract CelesTrak's stated last-download timestamp if present:
+                    # e.g. "download of GROUP=starlink at 2026-12-11 16:10:48 UTC."
+                    policy_cooldown = CACHE_DURATION_SECONDS
+                    m = re.search(r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s*UTC", body_text, re.IGNORECASE)
+                    if m:
+                        try:
+                            last_dl = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                            rem = int(math.ceil((last_dl.timestamp() + CACHE_DURATION_SECONDS) - datetime.now(timezone.utc).timestamp()))
+                            policy_cooldown = max(CELESTRAK_FAILURE_COOLDOWN_SECONDS, min(CACHE_DURATION_SECONDS, rem))
+                        except ValueError:
+                            policy_cooldown = CACHE_DURATION_SECONDS
+                    eff_retry = max(retry_after or 0, policy_cooldown)
+                    warnings.append(
+                        f"CelesTrak returned 403 for '{source_category}' (2-hour policy block): {snippet}"
+                    )
+                    return [], warnings, False, eff_retry, True
+                warnings.append(
+                    f"CelesTrak returned 403 for '{source_category}' — access forbidden"
+                    + (f": {snippet}" if snippet else ".")
+                )
             elif code == 429:
                 msg = f"CelesTrak returned 429 for '{source_category}' — too many requests."
                 if retry_after is not None:
@@ -956,6 +984,7 @@ def _execute_fetch_and_persist(
     fetcher,
     entry: _CacheEntry,
 ) -> Tuple[List[SatelliteRecord], List[str]]:
+    # Perform network I/O outside entry.lock so concurrent readers/UI endpoints never block
     warnings: List[str] = []
     result = fetcher()
     if len(result) == 4:
@@ -969,56 +998,57 @@ def _execute_fetch_and_persist(
         not_updated = False
     warnings.extend(fetch_warnings)
 
-    if records:
-        entry.records = list(records)
-        entry.last_retrieved_at = datetime.now(timezone.utc)
-        entry.freshness = DataFreshness.FRESH
-        entry.data_origin = DataSourceStatus.LIVE
-        entry.last_failed_at = None
-        entry.cooldown_seconds = CELESTRAK_FAILURE_COOLDOWN_SECONDS
-        entry.last_error_warnings = []
-        entry.last_success_warnings = list(fetch_warnings)
-        entry.generation += 1
-        db_warn = _save_category_success_to_db(category, entry)
-        if db_warn:
-            warnings.append(db_warn)
-    elif entry.records:
-        stale_records = [
-            rec.model_copy(update={"freshness": DataFreshness.STALE})
-            for rec in entry.records
-        ]
-        entry.records = stale_records
-        entry.freshness = DataFreshness.STALE
-        if entry.data_origin != DataSourceStatus.DEMONSTRATION:
-            entry.data_origin = DataSourceStatus.STALE
-        entry.generation += 1
-        if not not_updated:
-            warnings.append(
-                f"Could not refresh '{category.value}' data. "
-                f"Returning stale cached data from {entry.last_retrieved_at}."
+    with entry.lock:
+        if records:
+            entry.records = list(records)
+            entry.last_retrieved_at = datetime.now(timezone.utc)
+            entry.freshness = DataFreshness.FRESH
+            entry.data_origin = DataSourceStatus.LIVE
+            entry.last_failed_at = None
+            entry.cooldown_seconds = CELESTRAK_FAILURE_COOLDOWN_SECONDS
+            entry.last_error_warnings = []
+            entry.last_success_warnings = list(fetch_warnings)
+            entry.generation += 1
+            db_warn = _save_category_success_to_db(category, entry)
+            if db_warn:
+                warnings.append(db_warn)
+        elif entry.records:
+            stale_records = [
+                rec.model_copy(update={"freshness": DataFreshness.STALE})
+                for rec in entry.records
+            ]
+            entry.records = stale_records
+            entry.freshness = DataFreshness.STALE
+            if entry.data_origin != DataSourceStatus.DEMONSTRATION:
+                entry.data_origin = DataSourceStatus.STALE
+            entry.generation += 1
+            if not not_updated:
+                warnings.append(
+                    f"Could not refresh '{category.value}' data. "
+                    f"Returning stale cached data from {entry.last_retrieved_at}."
+                )
+            entry.last_failed_at = datetime.now(timezone.utc)
+            entry.cooldown_seconds = max(
+                CELESTRAK_FAILURE_COOLDOWN_SECONDS,
+                retry_after or 0,
             )
-        entry.last_failed_at = datetime.now(timezone.utc)
-        entry.cooldown_seconds = max(
-            CELESTRAK_FAILURE_COOLDOWN_SECONDS,
-            retry_after or 0,
-        )
-        entry.last_error_warnings = list(warnings)
-        db_warn = _save_category_failure_to_db(category, entry)
-        if db_warn:
-            warnings.append(db_warn)
-    else:
-        entry.data_origin = DataSourceStatus.UNAVAILABLE
-        entry.last_failed_at = datetime.now(timezone.utc)
-        entry.cooldown_seconds = max(
-            CELESTRAK_FAILURE_COOLDOWN_SECONDS,
-            retry_after or 0,
-        )
-        entry.last_error_warnings = list(warnings)
-        db_warn = _save_category_failure_to_db(category, entry)
-        if db_warn:
-            warnings.append(db_warn)
+            entry.last_error_warnings = list(warnings)
+            db_warn = _save_category_failure_to_db(category, entry)
+            if db_warn:
+                warnings.append(db_warn)
+        else:
+            entry.data_origin = DataSourceStatus.UNAVAILABLE
+            entry.last_failed_at = datetime.now(timezone.utc)
+            entry.cooldown_seconds = max(
+                CELESTRAK_FAILURE_COOLDOWN_SECONDS,
+                retry_after or 0,
+            )
+            entry.last_error_warnings = list(warnings)
+            db_warn = _save_category_failure_to_db(category, entry)
+            if db_warn:
+                warnings.append(db_warn)
 
-    return list(entry.records), warnings
+        return list(entry.records), warnings
 
 
 def _trigger_background_refresh(category: SatelliteCategory, fetcher) -> None:
@@ -1037,7 +1067,7 @@ def _trigger_background_refresh(category: SatelliteCategory, fetcher) -> None:
             with entry.lock:
                 if not entry.is_expired or entry.in_failure_cooldown:
                     return
-                _execute_fetch_and_persist(category, fetcher, entry)
+            _execute_fetch_and_persist(category, fetcher, entry)
         finally:
             with entry.lock:
                 entry.refresh_in_progress = False
@@ -1124,7 +1154,7 @@ def _refresh_category(
                 f"Returning stale cached '{category.value}' data from {entry.last_retrieved_at} while refreshing in background."
             ] + list(entry.last_success_warnings)
 
-        return _execute_fetch_and_persist(category, fetcher, entry)
+    return _execute_fetch_and_persist(category, fetcher, entry)
 
 
 def get_iss(force: bool = False) -> Tuple[List[SatelliteRecord], List[str]]:
@@ -1229,6 +1259,17 @@ def select_deterministic_catalog(
     }, warnings
 
 
+def cached_selection():
+    """Read just the current base selection without triggering provider requests."""
+    _ensure_persisted_loaded()
+    pools = {}
+    for cat, entry in _cache.items():
+        with entry.lock:
+            pools[cat] = list(entry.records)
+    selected, _ = select_deterministic_catalog(pools)
+    return [rec for group in selected.values() for rec in group]
+
+
 def get_all_satellites(
     category: Optional[str] = None,
     limit: Optional[int] = None,
@@ -1242,8 +1283,11 @@ def get_all_satellites(
     all_records: List[SatelliteRecord] = []
     all_warnings: List[str] = []
 
-    # Decide which categories to query
-    if category:
+    from app.services import import_service
+    imports = import_service.records()
+    if category and category.lower() == "payload":
+        all_records = [r for r in imports if r.category == SatelliteCategory.PAYLOAD]
+    elif category:
         cat_lower = category.lower()
         fetchers = {
             "iss": get_iss,
@@ -1257,6 +1301,8 @@ def get_all_satellites(
             return [], all_warnings, DataFreshness.UNKNOWN
         recs, warns = fetchers[cat_lower](force=force)
         all_records.extend(recs)
+        ids = {r.norad_cat_id for r in recs}
+        all_records.extend(r for r in imports if r.category.value == cat_lower and r.norad_cat_id not in ids)
         all_warnings.extend(warns)
     else:
         raw_by_cat: Dict[SatelliteCategory, List[SatelliteRecord]] = {}
@@ -1270,8 +1316,9 @@ def get_all_satellites(
             all_warnings.extend(warns)
         selected_by_cat, sel_warns = select_deterministic_catalog(raw_by_cat)
         all_warnings.extend(sel_warns)
-        for cat in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS):
-            all_records.extend(selected_by_cat[cat])
+        import_service.overlay(selected_by_cat, imports)
+        for group in selected_by_cat.values():
+            all_records.extend(group)
 
     # Apply limit
     if limit is not None and limit > 0:
@@ -1301,7 +1348,8 @@ def get_satellite_by_norad_id(norad_id: int) -> Optional[SatelliteRecord]:
             for rec in entry.records:
                 if rec.norad_cat_id == norad_id:
                     return rec
-    return None
+    from app.services import import_service
+    return next((r for r in import_service.records() if r.norad_cat_id == norad_id), None)
 
 
 def find_satellite_by_norad_id_targeted(
@@ -1312,6 +1360,11 @@ def find_satellite_by_norad_id_targeted(
         SatelliteCategory.STARLINK: get_starlink,
         SatelliteCategory.DEBRIS: get_debris,
     }
+
+    from app.services import import_service
+    for rec in import_service.records():
+        if rec.norad_cat_id == norad_id:
+            return rec, [], True
 
     if norad_id == ISS_NORAD_ID:
         recs, warns = get_iss()
@@ -1361,8 +1414,19 @@ def get_summary() -> dict:
     starlink_count = counts[SatelliteCategory.STARLINK]
     debris_count = counts[SatelliteCategory.DEBRIS]
 
+    from app.services import import_service
+    imports = import_service.records()
+    if imports:
+        catalog = cached_selection()
+        ids = {r.norad_cat_id for r in catalog}
+        catalog.extend(r for r in imports if r.norad_cat_id not in ids)
+        iss_count = sum(r.category == SatelliteCategory.ISS for r in catalog)
+        starlink_count = sum(r.category == SatelliteCategory.STARLINK for r in catalog)
+        debris_count = sum(r.category == SatelliteCategory.DEBRIS for r in catalog)
+    payload_count = sum(r.category == SatelliteCategory.PAYLOAD for r in imports)
     return {
-        "total_tracked": iss_count + starlink_count + debris_count,
+        "total_tracked": iss_count + starlink_count + debris_count + payload_count,
+        "payload_count": payload_count,
         "iss_count": iss_count,
         "starlink_count": starlink_count,
         "debris_count": debris_count,
@@ -1457,7 +1521,17 @@ def capture_dataset_snapshot_with_token() -> Tuple[
     selected_by_cat, sel_warns = select_deterministic_catalog(records_by_cat)
     if sel_warns:
         warnings_by_cat[SatelliteCategory.DEBRIS] = list(warnings_by_cat.get(SatelliteCategory.DEBRIS, [])) + sel_warns
+    from app.services import import_service
+    imports = import_service.records()
+    import_service.overlay(selected_by_cat, imports)
+    for rec in imports:
+        origins_by_cat.setdefault(rec.category, DataSourceStatus.LIVE)
+        warnings_by_cat.setdefault(rec.category, [])
+        if rec.freshness == DataFreshness.STALE:
+            origins_by_cat[rec.category] = DataSourceStatus.STALE
+            warnings_by_cat[rec.category].append(f"Stale imported elements for NORAD {rec.norad_cat_id}.")
     token_parts.append(_catalog_selection_token_suffix())
+    token_parts.append(import_service.signature(imports))
 
     return (
         selected_by_cat,
@@ -1478,11 +1552,19 @@ def get_dataset_cache_token() -> Optional[Tuple[Any, ...]]:
             if not entry.records or (not offline and entry.is_expired):
                 return None
             parts.append(_build_entry_token(entry))
+    from app.services import import_service
     parts.append(_catalog_selection_token_suffix())
+    parts.append(import_service.signature(import_service.records()))
     return tuple(parts)
 
 
 def get_data_source_status(category: Optional[str] = None) -> str:
+    if category == "payload":
+        from app.services import import_service
+        group = [r for r in import_service.records() if r.category.value == category]
+        if not group:
+            return DataSourceStatus.UNAVAILABLE.value
+        return "stale" if any(r.freshness == DataFreshness.STALE for r in group) else "live"
     if category:
         cat_map = {
             "iss": SatelliteCategory.ISS,

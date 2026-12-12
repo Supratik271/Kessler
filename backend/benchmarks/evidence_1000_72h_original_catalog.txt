@@ -1,0 +1,518 @@
+Isolated DB created: valid_objects=3183, effective_objects=1000, start_time=2026-12-08T18:42:59Z, avail_ram_mb=3454.6, est_worker_peak_mb=819.1, src=backend/data/kessler_expanded_master.db
+{
+  "summary": {
+    "dataset_id_ref": "d5a2416fade8d181",
+    "dataset_id_opt": "d5a2416fade8d181",
+    "selected_objects": 1000,
+    "eligible_pairs": 499500,
+    "category_distribution": {
+      "iss": 1,
+      "starlink": 500,
+      "debris": 499
+    },
+    "orbital_age_stats": {
+      "min_age_days": 0.1965,
+      "median_age_days": 0.369,
+      "max_age_days": 19.1777
+    },
+    "min_detected_separation_km": 0.3490333126291946,
+    "highest_risk_score": 76.7865,
+    "risk_classification_distribution": {
+      "CRITICAL": 1,
+      "HIGH": 18,
+      "MODERATE": 79,
+      "LOW": 2543
+    },
+    "ref_risk_assessment_ms": 162.022,
+    "opt_risk_assessment_ms": 148.752,
+    "environment": {
+      "python_version": "3.11.8",
+      "platform": "win32",
+      "cpu_count": 12
+    },
+    "ref_actual_algorithm": "reference_aabb",
+    "opt_actual_algorithm": "ckdtree",
+    "ref_cache_hit": false,
+    "opt_cache_hit": false,
+    "ref_events": 2641,
+    "opt_events": 2641,
+    "duplicate_events_ref": 0,
+    "duplicate_events_opt": 0,
+    "missing_encounters": 0,
+    "additional_encounters": 0,
+    "risk_presence_mismatches": 0,
+    "risk_classification_mismatches": 0,
+    "max_sep_diff_km": 0.0,
+    "max_tca_diff_s": 0.0,
+    "max_vel_diff_km_s": 0.0,
+    "max_risk_diff": 0.0,
+    "empty_result_agreement": false,
+    "comparison_note": null,
+    "inconclusive_reasons": [
+      "ref_completeness_partial",
+      "opt_completeness_partial",
+      "incomplete_event_count"
+    ],
+    "ref_wall_ms": 37397.3,
+    "opt_wall_ms": 36414.042,
+    "runtime_change_pct": -2.63,
+    "ref_peak_ws_mb": 636.67,
+    "opt_peak_ws_mb": 633.09,
+    "ref_peak_committed_mb": 1369.08,
+    "opt_peak_committed_mb": 1368.75,
+    "memory_change_pct": -0.56,
+    "RUNTIME_PERFORMANCE": "INCONCLUSIVE",
+    "MEMORY_COMPARISON": "INCONCLUSIVE",
+    "CORRECTNESS": "INCONCLUSIVE",
+    "PERFORMANCE": "INCONCLUSIVE"
+  },
+  "reference_diag": {
+    "algorithm_mode": "reference_aabb",
+    "requested_algorithm": "reference",
+    "actual_algorithm_used": "reference_aabb",
+    "cache_hit": false,
+    "interrupted": false,
+    "failed": false,
+    "fallback_reason": null,
+    "valid_objects": 1000,
+    "unique_pairs": 499500,
+    "intervals_processed": 2160,
+    "spatial_candidate_pairs": 0,
+    "spatial_candidate_pair_intervals": 0,
+    "swept_rejected_candidates": 0,
+    "refinement_candidates": 31719,
+    "distinct_events": 2641,
+    "invalid_states": 1554,
+    "peak_candidate_batch": 0,
+    "propagation_ms": 1733.117,
+    "radial_shell_ms": 0.0,
+    "spatial_index_ms": 0.0,
+    "spatial_query_ms": 0.0,
+    "swept_interval_ms": 0.0,
+    "refinement_ms": 29044.132,
+    "dedup_ms": 205.766,
+    "total_ms": 36980.565,
+    "invalid_coarse_states": 1554,
+    "invalid_refinement_states": 0,
+    "unique_affected_objects": 2,
+    "affected_objects_summary": [
+      {
+        "norad_cat_id": 46718,
+        "object_name": "STARLINK-1821",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T12:00:02.000160",
+        "invalid_samples": 1358,
+        "first_invalid_utc": "2026-12-09T21:28:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      },
+      {
+        "norad_cat_id": 45369,
+        "object_name": "STARLINK-1277",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T06:46:59.772000",
+        "invalid_samples": 196,
+        "first_invalid_utc": "2026-12-11T12:12:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      }
+    ],
+    "first_invalid_timestamp_utc": "2026-12-09T21:28:59+00:00",
+    "last_invalid_timestamp_utc": "2026-12-11T18:42:59+00:00",
+    "refinement_evals_used": 651461,
+    "refinement_eval_budget": 2000000,
+    "candidate_budget_limit": 1000000,
+    "stored_event_limit": 30000,
+    "completeness_reasons": [
+      "unresolved_intervals",
+      "partial_pairs"
+    ],
+    "exhausted_budgets": []
+  },
+  "ckdtree_diag": {
+    "algorithm_mode": "ckdtree",
+    "requested_algorithm": "ckdtree",
+    "actual_algorithm_used": "ckdtree",
+    "cache_hit": false,
+    "interrupted": false,
+    "failed": false,
+    "fallback_reason": null,
+    "valid_objects": 1000,
+    "unique_pairs": 499500,
+    "intervals_processed": 2160,
+    "spatial_candidate_pairs": 5082516,
+    "spatial_candidate_pair_intervals": 20305334,
+    "swept_rejected_candidates": 1509716,
+    "refinement_candidates": 31719,
+    "distinct_events": 2641,
+    "invalid_states": 1554,
+    "peak_candidate_batch": 12382,
+    "propagation_ms": 1685.332,
+    "radial_shell_ms": 92.926,
+    "spatial_index_ms": 107.998,
+    "spatial_query_ms": 677.749,
+    "swept_interval_ms": 1803.17,
+    "refinement_ms": 27483.965,
+    "dedup_ms": 195.502,
+    "total_ms": 36040.851,
+    "invalid_coarse_states": 1554,
+    "invalid_refinement_states": 0,
+    "unique_affected_objects": 2,
+    "affected_objects_summary": [
+      {
+        "norad_cat_id": 46718,
+        "object_name": "STARLINK-1821",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T12:00:02.000160",
+        "invalid_samples": 1358,
+        "first_invalid_utc": "2026-12-09T21:28:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      },
+      {
+        "norad_cat_id": 45369,
+        "object_name": "STARLINK-1277",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T06:46:59.772000",
+        "invalid_samples": 196,
+        "first_invalid_utc": "2026-12-11T12:12:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      }
+    ],
+    "first_invalid_timestamp_utc": "2026-12-09T21:28:59+00:00",
+    "last_invalid_timestamp_utc": "2026-12-11T18:42:59+00:00",
+    "refinement_evals_used": 651461,
+    "refinement_eval_budget": 2000000,
+    "candidate_budget_limit": 1000000,
+    "stored_event_limit": 30000,
+    "completeness_reasons": [
+      "unresolved_intervals",
+      "partial_pairs"
+    ],
+    "exhausted_budgets": []
+  },
+  "reference_summary_details": {
+    "fully_screened_pairs": 497503,
+    "partially_screened_pairs": 1997,
+    "unprocessed_pairs": 0,
+    "skipped_pairs": 0,
+    "candidate_intervals": 31719,
+    "subdivided_intervals": 72769,
+    "unresolved_intervals": 8986,
+    "unexamined_intervals": 0,
+    "refinement_failures": 0
+  },
+  "ckdtree_summary_details": {
+    "fully_screened_pairs": 497503,
+    "partially_screened_pairs": 1997,
+    "unprocessed_pairs": 0,
+    "skipped_pairs": 0,
+    "candidate_intervals": 31719,
+    "subdivided_intervals": 72769,
+    "unresolved_intervals": 8986,
+    "unexamined_intervals": 0,
+    "refinement_failures": 0
+  },
+  "ckdtree_warnings": [
+    "Offline mode active: serving offline cached 'iss' data without external requests.",
+    "Offline mode active: serving offline cached 'starlink' data without external requests.",
+    "Starlink dataset trimmed to 500 representative records.",
+    "Offline mode active: serving offline cached 'debris' data without external requests.",
+    "NORAD 46718: 196/500 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 46718: 500/500 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 45369: 32/500 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 45369: 165/165 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 46718: 165/165 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "8986 candidate interval(s) could not be resolved.",
+    "Screening used persisted orbital elements; predictions are preliminary estimates."
+  ],
+  "critical_conjunctions": {
+    "from_partial_screening": true,
+    "highest_risk_is_min_separation": false,
+    "top_5_highest_risk": [
+      {
+        "event_id": "ce751ce2b5ae2a3d",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-09T03:32:12.712230+00:00",
+        "time_until_tca_seconds": 31753.71223,
+        "minimum_separation_km": 0.4246158163148828,
+        "minimum_separation_m": 424.616,
+        "relative_speed_km_s": 11.608257651955167,
+        "risk_score": 76.7865,
+        "risk_classification": "CRITICAL",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-2105",
+          "norad_cat_id": 47385,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T00:39:48.883104Z",
+          "orbital_element_age_at_tca_seconds": 96743.829126,
+          "orbital_element_age_days": 1.1197,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2654",
+          "norad_cat_id": 48454,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T01:10:47.743680Z",
+          "orbital_element_age_at_tca_seconds": 94884.96855,
+          "orbital_element_age_days": 1.0982,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "a6063bcce0991ef3",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-09T19:36:16.176671+00:00",
+        "time_until_tca_seconds": 89597.176671,
+        "minimum_separation_km": 0.4122369249351487,
+        "minimum_separation_m": 412.237,
+        "relative_speed_km_s": 12.26859300232403,
+        "risk_score": 72.6442,
+        "risk_classification": "HIGH",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-1152",
+          "norad_cat_id": 45096,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T08:26:47.279904Z",
+          "orbital_element_age_at_tca_seconds": 126568.896767,
+          "orbital_element_age_days": 1.4649,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2635",
+          "norad_cat_id": 48355,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T12:20:45.308256Z",
+          "orbital_element_age_at_tca_seconds": 112530.868415,
+          "orbital_element_age_days": 1.3024,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "c8608b31ed090445",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-11T17:29:54.113629+00:00",
+        "time_until_tca_seconds": 254815.113629,
+        "minimum_separation_km": 0.3490333126291946,
+        "minimum_separation_m": 349.033,
+        "relative_speed_km_s": 11.567849640867447,
+        "risk_score": 71.5181,
+        "risk_classification": "HIGH",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-1265",
+          "norad_cat_id": 45406,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T04:52:12.328608Z",
+          "orbital_element_age_at_tca_seconds": 304661.785021,
+          "orbital_element_age_days": 3.5262,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2587",
+          "norad_cat_id": 48399,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T11:57:51.454080Z",
+          "orbital_element_age_at_tca_seconds": 279122.659549,
+          "orbital_element_age_days": 3.2306,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "f7f0b8631ed0b5de",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-10T22:46:02.056982+00:00",
+        "time_until_tca_seconds": 187383.056982,
+        "minimum_separation_km": 0.5744463061492674,
+        "minimum_separation_m": 574.446,
+        "relative_speed_km_s": 9.466575490983471,
+        "risk_score": 65.3932,
+        "risk_classification": "HIGH",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-2377",
+          "norad_cat_id": 47797,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T12:00:02.000160Z",
+          "orbital_element_age_at_tca_seconds": 211560.056822,
+          "orbital_element_age_days": 2.4486,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2404",
+          "norad_cat_id": 48093,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T12:00:02.000160Z",
+          "orbital_element_age_at_tca_seconds": 211560.056822,
+          "orbital_element_age_days": 2.4486,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "4fc9118345e6aa91",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-09T15:42:30.825991+00:00",
+        "time_until_tca_seconds": 75571.825991,
+        "minimum_separation_km": 0.7458069287131702,
+        "minimum_separation_m": 745.807,
+        "relative_speed_km_s": 12.229483823478072,
+        "risk_score": 64.2325,
+        "risk_classification": "HIGH",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-2605",
+          "norad_cat_id": 48392,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T10:03:16.109280Z",
+          "orbital_element_age_at_tca_seconds": 106754.716711,
+          "orbital_element_age_days": 1.2356,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2692",
+          "norad_cat_id": 48434,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-07T16:05:48.961248Z",
+          "orbital_element_age_at_tca_seconds": 171401.864743,
+          "orbital_element_age_days": 1.9838,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      }
+    ],
+    "minimum_separation_event": {
+      "event_id": "c8608b31ed090445",
+      "pair_type": "active_vs_active",
+      "involves_failed_propagation_object": false,
+      "from_partial_screening": true,
+      "tca_utc": "2026-12-11T17:29:54.113629+00:00",
+      "time_until_tca_seconds": 254815.113629,
+      "minimum_separation_km": 0.3490333126291946,
+      "minimum_separation_m": 349.033,
+      "relative_speed_km_s": 11.567849640867447,
+      "risk_score": 71.5181,
+      "risk_classification": "HIGH",
+      "data_confidence": {
+        "confidence_level": "LOW",
+        "worst_freshness": "fresh",
+        "refinement_status": "converged",
+        "uncertainty_factors": [
+          "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+        ],
+        "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+      },
+      "object_a": {
+        "object_name": "STARLINK-1265",
+        "norad_cat_id": 45406,
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "orbital_epoch_utc": "2026-12-08T04:52:12.328608Z",
+        "orbital_element_age_at_tca_seconds": 304661.785021,
+        "orbital_element_age_days": 3.5262,
+        "freshness": "fresh",
+        "data_source_status": "persisted"
+      },
+      "object_b": {
+        "object_name": "STARLINK-2587",
+        "norad_cat_id": 48399,
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "orbital_epoch_utc": "2026-12-08T11:57:51.454080Z",
+        "orbital_element_age_at_tca_seconds": 279122.659549,
+        "orbital_element_age_days": 3.2306,
+        "freshness": "fresh",
+        "data_source_status": "persisted"
+      },
+      "warnings": [
+        "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+      ]
+    }
+  }
+}

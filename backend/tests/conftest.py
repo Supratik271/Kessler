@@ -26,6 +26,19 @@ if "KESSLER_CACHE_DB_PATH" not in os.environ:
     if _src_db.is_file():
         shutil.copy2(_src_db, _dst_db)
     os.environ["KESSLER_CACHE_DB_PATH"] = str(_dst_db)
+else:
+    _tmp_dir = tempfile.mkdtemp(prefix="kessler_pytest_db_")
+
+# Never inherit a paired database, access code or live bot from a developer shell.
+os.environ["SENTINEL_DB_PATH"] = str(Path(_tmp_dir) / "sentinel_state.db")
+os.environ["TELEGRAM_BOT_TOKEN"] = ""
+os.environ["KESSLER_DEMO_ACCESS_CODE"] = ""
+
+
+@pytest.fixture(autouse=True)
+def _block_live_telegram(monkeypatch):
+    from app.services import telegram_service
+    monkeypatch.setattr(telegram_service, "_api", lambda *_: pytest.fail("Mock Telegram transport required"))
 
 os.environ.setdefault("STARLINK_SAMPLE_SIZE", "500")
 

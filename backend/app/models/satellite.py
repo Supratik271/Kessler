@@ -22,6 +22,7 @@ class SatelliteCategory(str, Enum):
     ISS = "iss"
     STARLINK = "starlink"
     DEBRIS = "debris"
+    PAYLOAD = "payload"
 
 
 class DataFreshness(str, Enum):
@@ -112,6 +113,9 @@ class SatelliteRecord(BaseModel):
     )
 
     # --- Raw OMM record (preserved for Skyfield) ---------------------------
+    imported: bool = False
+    object_type: Optional[str] = None
+    operational_status: Optional[str] = None
     raw_omm: Dict[str, Any] = Field(
         default_factory=dict,
         description="Complete original OMM CSV row as a dict, kept for Skyfield parsing",
@@ -178,6 +182,7 @@ class SatelliteSummaryResponse(BaseModel):
     total_tracked: int
     iss_count: int
     starlink_count: int
+    payload_count: int = 0
     debris_count: int
     last_retrieved_at: Optional[datetime] = None
     data_source_status: str = "unknown"

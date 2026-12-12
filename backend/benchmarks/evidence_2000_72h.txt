@@ -1,0 +1,521 @@
+Isolated DB created: valid_objects=3183, effective_objects=2000, start_time=2026-12-08T18:42:59Z, avail_ram_mb=4691.8, est_worker_peak_mb=1126.3, src=backend/data/kessler_expanded_master.db
+{
+  "summary": {
+    "dataset_id_ref": "a5f980cb3bd6b9e3",
+    "dataset_id_opt": "a5f980cb3bd6b9e3",
+    "selected_objects": 2000,
+    "eligible_pairs": 1999000,
+    "category_distribution": {
+      "iss": 1,
+      "starlink": 500,
+      "debris": 1499
+    },
+    "orbital_age_stats": {
+      "min_age_days": 0.1965,
+      "median_age_days": 0.4944,
+      "max_age_days": 29.6387
+    },
+    "min_detected_separation_km": 0.008932986817173777,
+    "highest_risk_score": 80.4225,
+    "risk_classification_distribution": {
+      "CRITICAL": 4,
+      "HIGH": 67,
+      "MODERATE": 305,
+      "LOW": 9215
+    },
+    "ref_risk_assessment_ms": 565.037,
+    "opt_risk_assessment_ms": 533.286,
+    "environment": {
+      "python_version": "3.11.8",
+      "platform": "win32",
+      "cpu_count": 12
+    },
+    "ref_actual_algorithm": "pair_batch",
+    "opt_actual_algorithm": "ckdtree",
+    "ref_cache_hit": false,
+    "opt_cache_hit": false,
+    "ref_events": 9591,
+    "opt_events": 9591,
+    "duplicate_events_ref": 0,
+    "duplicate_events_opt": 0,
+    "missing_encounters": 0,
+    "additional_encounters": 0,
+    "risk_presence_mismatches": 0,
+    "risk_classification_mismatches": 0,
+    "max_sep_diff_km": 0.0,
+    "max_tca_diff_s": 0.0,
+    "max_vel_diff_km_s": 0.0,
+    "max_risk_diff": 0.0,
+    "empty_result_agreement": false,
+    "comparison_note": null,
+    "inconclusive_reasons": [
+      "ref_completeness_partial",
+      "opt_completeness_partial",
+      "incomplete_event_count"
+    ],
+    "ref_wall_ms": 280524.541,
+    "opt_wall_ms": 121762.682,
+    "runtime_change_pct": -56.59,
+    "ref_peak_ws_mb": 1012.41,
+    "opt_peak_ws_mb": 1018.11,
+    "ref_peak_committed_mb": 1756.83,
+    "opt_peak_committed_mb": 1769.83,
+    "memory_change_pct": 0.56,
+    "RUNTIME_PERFORMANCE": "INCONCLUSIVE",
+    "MEMORY_COMPARISON": "INCONCLUSIVE",
+    "CORRECTNESS": "INCONCLUSIVE",
+    "PERFORMANCE": "INCONCLUSIVE"
+  },
+  "reference_diag": {
+    "algorithm_mode": "pair_batch",
+    "requested_algorithm": "reference",
+    "actual_algorithm_used": "pair_batch",
+    "cache_hit": false,
+    "interrupted": false,
+    "failed": false,
+    "fallback_reason": "num_objects_gt_1500_for_reference_aabb",
+    "valid_objects": 2000,
+    "unique_pairs": 1999000,
+    "intervals_processed": 2160,
+    "spatial_candidate_pairs": 0,
+    "spatial_candidate_pair_intervals": 0,
+    "swept_rejected_candidates": 0,
+    "refinement_candidates": 76108,
+    "distinct_events": 9591,
+    "invalid_states": 1554,
+    "peak_candidate_batch": 0,
+    "propagation_ms": 3877.616,
+    "radial_shell_ms": 0.0,
+    "spatial_index_ms": 0.0,
+    "spatial_query_ms": 0.0,
+    "swept_interval_ms": 0.0,
+    "refinement_ms": 92390.698,
+    "dedup_ms": 910.046,
+    "total_ms": 279442.037,
+    "invalid_coarse_states": 1554,
+    "invalid_refinement_states": 0,
+    "unique_affected_objects": 2,
+    "affected_objects_summary": [
+      {
+        "norad_cat_id": 46718,
+        "object_name": "STARLINK-1821",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T12:00:02.000160",
+        "invalid_samples": 1358,
+        "first_invalid_utc": "2026-12-09T21:28:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      },
+      {
+        "norad_cat_id": 45369,
+        "object_name": "STARLINK-1277",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T06:46:59.772000",
+        "invalid_samples": 196,
+        "first_invalid_utc": "2026-12-11T12:12:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      }
+    ],
+    "first_invalid_timestamp_utc": "2026-12-09T21:28:59+00:00",
+    "last_invalid_timestamp_utc": "2026-12-11T18:42:59+00:00",
+    "refinement_evals_used": 1899002,
+    "refinement_eval_budget": 2000000,
+    "candidate_budget_limit": 1000000,
+    "stored_event_limit": 30000,
+    "completeness_reasons": [
+      "unresolved_intervals",
+      "partial_pairs"
+    ],
+    "exhausted_budgets": []
+  },
+  "ckdtree_diag": {
+    "algorithm_mode": "ckdtree",
+    "requested_algorithm": "ckdtree",
+    "actual_algorithm_used": "ckdtree",
+    "cache_hit": false,
+    "interrupted": false,
+    "failed": false,
+    "fallback_reason": null,
+    "valid_objects": 2000,
+    "unique_pairs": 1999000,
+    "intervals_processed": 2160,
+    "spatial_candidate_pairs": 21726391,
+    "spatial_candidate_pair_intervals": 86799880,
+    "swept_rejected_candidates": 6068599,
+    "refinement_candidates": 76108,
+    "distinct_events": 9591,
+    "invalid_states": 1554,
+    "peak_candidate_batch": 47204,
+    "propagation_ms": 3845.863,
+    "radial_shell_ms": 657.525,
+    "spatial_index_ms": 208.519,
+    "spatial_query_ms": 2219.935,
+    "swept_interval_ms": 5363.769,
+    "refinement_ms": 88235.415,
+    "dedup_ms": 870.429,
+    "total_ms": 120764.91,
+    "invalid_coarse_states": 1554,
+    "invalid_refinement_states": 0,
+    "unique_affected_objects": 2,
+    "affected_objects_summary": [
+      {
+        "norad_cat_id": 46718,
+        "object_name": "STARLINK-1821",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T12:00:02.000160",
+        "invalid_samples": 1358,
+        "first_invalid_utc": "2026-12-09T21:28:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      },
+      {
+        "norad_cat_id": 45369,
+        "object_name": "STARLINK-1277",
+        "category": "starlink",
+        "source_category": "GROUP_starlink",
+        "epoch": "2026-12-08T06:46:59.772000",
+        "invalid_samples": 196,
+        "first_invalid_utc": "2026-12-11T12:12:59+00:00",
+        "last_invalid_utc": "2026-12-11T18:42:59+00:00"
+      }
+    ],
+    "first_invalid_timestamp_utc": "2026-12-09T21:28:59+00:00",
+    "last_invalid_timestamp_utc": "2026-12-11T18:42:59+00:00",
+    "refinement_evals_used": 1899002,
+    "refinement_eval_budget": 2000000,
+    "candidate_budget_limit": 1000000,
+    "stored_event_limit": 30000,
+    "completeness_reasons": [
+      "unresolved_intervals",
+      "partial_pairs"
+    ],
+    "exhausted_budgets": []
+  },
+  "reference_summary_details": {
+    "fully_screened_pairs": 1995003,
+    "partially_screened_pairs": 3997,
+    "unprocessed_pairs": 0,
+    "skipped_pairs": 0,
+    "candidate_intervals": 76108,
+    "subdivided_intervals": 166956,
+    "unresolved_intervals": 17986,
+    "unexamined_intervals": 0,
+    "refinement_failures": 0
+  },
+  "ckdtree_summary_details": {
+    "fully_screened_pairs": 1995003,
+    "partially_screened_pairs": 3997,
+    "unprocessed_pairs": 0,
+    "skipped_pairs": 0,
+    "candidate_intervals": 76108,
+    "subdivided_intervals": 166956,
+    "unresolved_intervals": 17986,
+    "unexamined_intervals": 0,
+    "refinement_failures": 0
+  },
+  "ckdtree_warnings": [
+    "Offline mode active: serving offline cached 'iss' data without external requests.",
+    "Offline mode active: serving offline cached 'starlink' data without external requests.",
+    "Starlink dataset trimmed to 500 representative records.",
+    "Offline mode active: serving offline cached 'debris' data without external requests.",
+    "NORAD 46718: 194/250 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 46718: 250/250 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 45369: 28/250 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 45369: 169/169 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "NORAD 46718: 169/169 timestamps failed (first: mean eccentricity is outside the range 0.0 to 1.0).",
+    "17986 candidate interval(s) could not be resolved.",
+    "Screening used persisted orbital elements; predictions are preliminary estimates."
+  ],
+  "critical_conjunctions": {
+    "from_partial_screening": true,
+    "highest_risk_is_min_separation": true,
+    "top_5_highest_risk": [
+      {
+        "event_id": "5344885ecabd176d",
+        "pair_type": "debris_vs_debris",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-11T11:55:33.604765+00:00",
+        "time_until_tca_seconds": 234754.604765,
+        "minimum_separation_km": 0.008932986817173777,
+        "minimum_separation_m": 8.933,
+        "relative_speed_km_s": 5.783865835719242,
+        "risk_score": 80.4225,
+        "risk_classification": "CRITICAL",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 30182,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-08T09:52:08.156928Z",
+          "orbital_element_age_at_tca_seconds": 266605.447837,
+          "orbital_element_age_days": 3.0857,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 31217,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-08T05:38:04.646400Z",
+          "orbital_element_age_at_tca_seconds": 281848.958365,
+          "orbital_element_age_days": 3.2621,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "6f728960169dddf7",
+        "pair_type": "debris_vs_debris",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-09T03:43:06.031656+00:00",
+        "time_until_tca_seconds": 32407.031656,
+        "minimum_separation_km": 0.3876175604464839,
+        "minimum_separation_m": 387.618,
+        "relative_speed_km_s": 14.599651047489427,
+        "risk_score": 78.2444,
+        "risk_classification": "CRITICAL",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 30442,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-08T01:51:21.557376Z",
+          "orbital_element_age_at_tca_seconds": 93104.47428,
+          "orbital_element_age_days": 1.0776,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 32352,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-04T13:40:18.136704Z",
+          "orbital_element_age_at_tca_seconds": 396167.894952,
+          "orbital_element_age_days": 4.5853,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "9f205a15baba89a0",
+        "pair_type": "debris_vs_debris",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-10T06:47:28.156881+00:00",
+        "time_until_tca_seconds": 129869.156881,
+        "minimum_separation_km": 0.20635004124650352,
+        "minimum_separation_m": 206.35,
+        "relative_speed_km_s": 14.155384877207766,
+        "risk_score": 77.5814,
+        "risk_classification": "CRITICAL",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 30004,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-08T12:17:56.905152Z",
+          "orbital_element_age_at_tca_seconds": 152971.251729,
+          "orbital_element_age_days": 1.7705,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 31477,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-07T21:45:44.736192Z",
+          "orbital_element_age_at_tca_seconds": 205303.420689,
+          "orbital_element_age_days": 2.3762,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "3b43cef946cbc332",
+        "pair_type": "active_vs_active",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-09T03:32:12.712230+00:00",
+        "time_until_tca_seconds": 31753.71223,
+        "minimum_separation_km": 0.4246158163148828,
+        "minimum_separation_m": 424.616,
+        "relative_speed_km_s": 11.608257651955167,
+        "risk_score": 76.7865,
+        "risk_classification": "CRITICAL",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "STARLINK-2105",
+          "norad_cat_id": 47385,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T00:39:48.883104Z",
+          "orbital_element_age_at_tca_seconds": 96743.829126,
+          "orbital_element_age_days": 1.1197,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "STARLINK-2654",
+          "norad_cat_id": 48454,
+          "category": "starlink",
+          "source_category": "GROUP_starlink",
+          "orbital_epoch_utc": "2026-12-08T01:10:47.743680Z",
+          "orbital_element_age_at_tca_seconds": 94884.96855,
+          "orbital_element_age_days": 1.0982,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+        ]
+      },
+      {
+        "event_id": "e89f878e28d35c64",
+        "pair_type": "debris_vs_debris",
+        "involves_failed_propagation_object": false,
+        "from_partial_screening": true,
+        "tca_utc": "2026-12-10T22:07:09.527790+00:00",
+        "time_until_tca_seconds": 185050.52779,
+        "minimum_separation_km": 0.3134735367095903,
+        "minimum_separation_m": 313.474,
+        "relative_speed_km_s": 12.36553236476979,
+        "risk_score": 73.1225,
+        "risk_classification": "HIGH",
+        "data_confidence": {
+          "confidence_level": "LOW",
+          "worst_freshness": "fresh",
+          "refinement_status": "converged",
+          "uncertainty_factors": [
+            "Screening completeness is PARTIAL; some pairs or intervals were not fully screened.",
+            "Maximum orbital element age at TCA (12.64 days) exceeds 7-day warning threshold."
+          ],
+          "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+        },
+        "object_a": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 30247,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-12-08T11:03:12.447936Z",
+          "orbital_element_age_at_tca_seconds": 212637.079854,
+          "orbital_element_age_days": 2.4611,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "object_b": {
+          "object_name": "FENGYUN 1C DEB",
+          "norad_cat_id": 31080,
+          "category": "debris",
+          "source_category": "GROUP_fengyun-1c-debris",
+          "orbital_epoch_utc": "2026-11-28T06:41:15.770400Z",
+          "orbital_element_age_at_tca_seconds": 1092353.75739,
+          "orbital_element_age_days": 12.643,
+          "freshness": "fresh",
+          "data_source_status": "persisted"
+        },
+        "warnings": [
+          "Orbital elements for FENGYUN 1C DEB (NORAD 31080) are 12.6 days from calculation timestamp (exceeds 7-day warning threshold); SGP4 prediction accuracy may be degraded.",
+          "Data confidence is LOW; uncertainty does not reduce assessed encounter priority.",
+          "Orbital elements for FENGYUN 1C DEB (NORAD 31080) are 12.6 days from calculation timestamp (exceeds 7-day warning threshold); SGP4 prediction accuracy may be degraded."
+        ]
+      }
+    ],
+    "minimum_separation_event": {
+      "event_id": "5344885ecabd176d",
+      "pair_type": "debris_vs_debris",
+      "involves_failed_propagation_object": false,
+      "from_partial_screening": true,
+      "tca_utc": "2026-12-11T11:55:33.604765+00:00",
+      "time_until_tca_seconds": 234754.604765,
+      "minimum_separation_km": 0.008932986817173777,
+      "minimum_separation_m": 8.933,
+      "relative_speed_km_s": 5.783865835719242,
+      "risk_score": 80.4225,
+      "risk_classification": "CRITICAL",
+      "data_confidence": {
+        "confidence_level": "LOW",
+        "worst_freshness": "fresh",
+        "refinement_status": "converged",
+        "uncertainty_factors": [
+          "Screening completeness is PARTIAL; some pairs or intervals were not fully screened."
+        ],
+        "confidence_note": "Low data-quality confidence due to stale/partial inputs, missing epoch, or degraded TCA refinement."
+      },
+      "object_a": {
+        "object_name": "FENGYUN 1C DEB",
+        "norad_cat_id": 30182,
+        "category": "debris",
+        "source_category": "GROUP_fengyun-1c-debris",
+        "orbital_epoch_utc": "2026-12-08T09:52:08.156928Z",
+        "orbital_element_age_at_tca_seconds": 266605.447837,
+        "orbital_element_age_days": 3.0857,
+        "freshness": "fresh",
+        "data_source_status": "persisted"
+      },
+      "object_b": {
+        "object_name": "FENGYUN 1C DEB",
+        "norad_cat_id": 31217,
+        "category": "debris",
+        "source_category": "GROUP_fengyun-1c-debris",
+        "orbital_epoch_utc": "2026-12-08T05:38:04.646400Z",
+        "orbital_element_age_at_tca_seconds": 281848.958365,
+        "orbital_element_age_days": 3.2621,
+        "freshness": "fresh",
+        "data_source_status": "persisted"
+      },
+      "warnings": [
+        "Data confidence is LOW; uncertainty does not reduce assessed encounter priority."
+      ]
+    }
+  }
+}

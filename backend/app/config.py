@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 
 # Load .env file if present (won't override existing env vars)
 load_dotenv()
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
 
 def _parse_int_env(name: str, default: str, minimum: int, maximum: int | None = None) -> int:
@@ -745,5 +746,47 @@ SIMULATION_ARCHIVED_DEMO_PATH: str = os.getenv(
     "SIMULATION_ARCHIVED_DEMO_PATH",
     os.path.join(os.path.dirname(__file__), "data", "archived_demo_encounter.json"),
 )
+
+# ---------------------------------------------------------------------------
+# Kessler Sentinel (24/7 Early-Warning & Watchlist Monitoring)
+# ---------------------------------------------------------------------------
+
+SENTINEL_ENABLED: bool = _parse_bool_env("SENTINEL_ENABLED", "1")
+SENTINEL_DB_PATH: str = _resolve_db_path(
+    os.getenv("SENTINEL_DB_PATH", "data/sentinel_state.db")
+)
+SENTINEL_WATCHLIST_MAX_SATELLITES: int = _parse_int_env(
+    "SENTINEL_WATCHLIST_MAX_SATELLITES", "5", minimum=1
+)
+SENTINEL_REFRESH_INTERVAL_SECONDS: int = _parse_int_env(
+    "SENTINEL_REFRESH_INTERVAL_SECONDS", "7200", minimum=7200
+)
+SENTINEL_REFRESH_RETRY_BASE_SECONDS: float = _parse_float_env(
+    "SENTINEL_REFRESH_RETRY_BASE_SECONDS", "300.0", minimum=60.0
+)
+SENTINEL_REFRESH_MAX_RETRIES: int = _parse_int_env(
+    "SENTINEL_REFRESH_MAX_RETRIES", "5", minimum=1
+)
+SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS: float = _parse_float_env(
+    "SENTINEL_DEFAULT_SCAN_INTERVAL_SECONDS", "300.0", minimum=1.0
+)
+SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS: float = _parse_float_env(
+    "SENTINEL_MIN_CUSTOM_INTERVAL_SECONDS", "1.0", minimum=1.0
+)
+SENTINEL_DEFAULT_HORIZON_HOURS: float = _parse_float_env(
+    "SENTINEL_DEFAULT_HORIZON_HOURS", "24.0", minimum=1.0
+)
+SENTINEL_SCAN_TIMEOUT_SECONDS: float = _parse_float_env(
+    "SENTINEL_SCAN_TIMEOUT_SECONDS", "180.0", minimum=5.0
+)
+SENTINEL_ALERT_RISK_LEVELS: tuple[str, ...] = tuple(
+    lvl.strip().upper()
+    for lvl in os.getenv("SENTINEL_ALERT_RISK_LEVELS", "HIGH,CRITICAL").split(",")
+    if lvl.strip()
+)
+SENTINEL_ALERT_TCA_TOLERANCE_SECONDS: float = _parse_float_env(
+    "SENTINEL_ALERT_TCA_TOLERANCE_SECONDS", "180.0", minimum=1.0
+)
+SENTINEL_PUBLIC_APP_URL: str = os.getenv("SENTINEL_PUBLIC_APP_URL", "").strip().rstrip("/")
 
 validate_config()

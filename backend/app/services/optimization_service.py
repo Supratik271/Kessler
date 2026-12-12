@@ -651,7 +651,7 @@ def optimize_avoidance_maneuver(
 
             rec_by_cat, w_by_cat, o_by_cat, off_m, _ = satellite_service.capture_dataset_snapshot_with_token()
             all_d: Dict[int, SatelliteRecord] = {}
-            for c_cat in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS):
+            for c_cat in SatelliteCategory:
                 for r in rec_by_cat.get(c_cat, []):
                     if r.norad_cat_id not in all_d:
                         all_d[r.norad_cat_id] = r
@@ -659,7 +659,7 @@ def optimize_avoidance_maneuver(
             if collision_service.compute_dataset_id(sel_all) != canonical_ctx.dataset_id:
                 raise InvalidParametersError("Dataset changed while capturing bound catalog snapshot.")
             snap_w = []
-            for c_cat in (SatelliteCategory.ISS, SatelliteCategory.STARLINK, SatelliteCategory.DEBRIS):
+            for c_cat in SatelliteCategory:
                 for w in w_by_cat.get(c_cat, []):
                     if w not in snap_w:
                         snap_w.append(w)
@@ -674,7 +674,7 @@ def optimize_avoidance_maneuver(
                 if p_stat in used_o:
                     d_stat = p_stat
                     break
-            miss_c = any(not rec_by_cat.get(c_cat) for c_cat in SatelliteCategory)
+            miss_c = any(not rec_by_cat.get(c_cat) for c_cat in satellite_service._cache)
             _, _, opt_snap_lease = collision_service.register_catalog_snapshot(
                 canonical_ctx.dataset_id,
                 canonical_ctx.dataset_metadata_digest,

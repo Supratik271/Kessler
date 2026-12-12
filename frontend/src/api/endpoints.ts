@@ -623,3 +623,139 @@ export async function downloadSimulationReportPdf(
   const safeId = scenarioId.replace(/[^A-Za-z0-9_-]/g, '_');
   return { blob, filename: `kessler-simulation-${safeId}.pdf` };
 }
+
+// ---------------------------------------------------------------------------
+// Kessler Sentinel (24/7 Early-Warning & Watchlist Monitoring)
+// ---------------------------------------------------------------------------
+
+import type {
+  CatalogRefreshStatusResponse,
+  SentinelFrequencyPreset,
+  SentinelManualManeuverRequest,
+  SentinelManualManeuverResponse,
+  SentinelStatusResponse,
+  TelegramAlertRecord,
+  TelegramStatusResponse,
+  WatchlistResponse,
+} from '@/types/api';
+
+export function fetchSentinelStatus(signal?: AbortSignal): Promise<SentinelStatusResponse> {
+  return apiFetchJson<SentinelStatusResponse>('/api/sentinel/status', { signal, timeoutMs: 10000 });
+}
+
+export function startSentinelMonitoring(): Promise<SentinelStatusResponse> {
+  return apiFetchJson<SentinelStatusResponse>('/api/sentinel/start', { method: 'POST', timeoutMs: 10000 });
+}
+
+export function stopSentinelMonitoring(): Promise<SentinelStatusResponse> {
+  return apiFetchJson<SentinelStatusResponse>('/api/sentinel/stop', { method: 'POST', timeoutMs: 10000 });
+}
+
+export function triggerSentinelScanNow(): Promise<SentinelStatusResponse> {
+  return apiFetchJson<SentinelStatusResponse>('/api/sentinel/scan-now', { method: 'POST', timeoutMs: 120000 });
+}
+
+export function updateSentinelConfig(body: {
+  frequency_preset: SentinelFrequencyPreset;
+  custom_interval_seconds?: number | null;
+  horizon_hours: number;
+}): Promise<SentinelStatusResponse> {
+  return apiFetchJson<SentinelStatusResponse>('/api/sentinel/config', {
+    method: 'POST',
+    body,
+    timeoutMs: 10000,
+  });
+}
+
+export function fetchSentinelWatchlist(signal?: AbortSignal): Promise<WatchlistResponse> {
+  return apiFetchJson<WatchlistResponse>('/api/sentinel/watchlist', { signal, timeoutMs: 10000 });
+}
+
+export function addSentinelWatchlist(noradCatId: number): Promise<WatchlistResponse> {
+  return apiFetchJson<WatchlistResponse>('/api/sentinel/watchlist', {
+    method: 'POST',
+    body: { norad_cat_id: noradCatId },
+    timeoutMs: 10000,
+  });
+}
+
+export function removeSentinelWatchlist(noradCatId: number): Promise<WatchlistResponse> {
+  return apiFetchJson<WatchlistResponse>(`/api/sentinel/watchlist/${encodeURIComponent(String(noradCatId))}`, {
+    method: 'DELETE',
+    timeoutMs: 10000,
+  });
+}
+
+export function triggerSentinelCatalogRefresh(force = false): Promise<CatalogRefreshStatusResponse> {
+  return apiFetchJson<CatalogRefreshStatusResponse>(`/api/sentinel/catalog/refresh?force=${force ? 'true' : 'false'}`, {
+    method: 'POST',
+    timeoutMs: 60000,
+  });
+}
+
+export function fetchTelegramStatus(signal?: AbortSignal): Promise<TelegramStatusResponse> {
+  return apiFetchJson<TelegramStatusResponse>('/api/sentinel/telegram', { signal, timeoutMs: 10000 });
+}
+
+export function updateTelegramConfig(body: {
+  enabled: boolean;
+  alert_risk_levels: string[];
+}): Promise<TelegramStatusResponse> {
+  return apiFetchJson<TelegramStatusResponse>('/api/sentinel/telegram/config', {
+    method: 'POST',
+    body,
+    timeoutMs: 10000,
+  });
+}
+
+export function sendTelegramTest(): Promise<TelegramAlertRecord> {
+  return apiFetchJson<TelegramAlertRecord>('/api/sentinel/telegram/test', {
+    method: 'POST',
+    timeoutMs: 20000,
+  });
+}
+
+export function fetchSentinelAlerts(signal?: AbortSignal): Promise<TelegramAlertRecord[]> {
+  return apiFetchJson<TelegramAlertRecord[]>('/api/sentinel/alerts?limit=25', { signal, timeoutMs: 10000 });
+}
+
+export function acknowledgeSentinelAlert(alertId: string): Promise<TelegramAlertRecord> {
+  return apiFetchJson<TelegramAlertRecord>(`/api/sentinel/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
+    method: 'POST',
+    timeoutMs: 10000,
+  });
+}
+
+export function testSentinelManualManeuver(
+  body: SentinelManualManeuverRequest,
+): Promise<SentinelManualManeuverResponse> {
+  return apiFetchJson<SentinelManualManeuverResponse>('/api/sentinel/maneuver/test', {
+    method: 'POST',
+    body,
+    timeoutMs: 45000,
+  });
+}
+
+import type { InternalDashboardAlert } from '@/types/api';
+
+export function fetchInternalSentinelAlerts(signal?: AbortSignal): Promise<InternalDashboardAlert[]> {
+  return apiFetchJson<InternalDashboardAlert[]>('/api/sentinel/internal-alerts?limit=25', {
+    signal,
+    timeoutMs: 10000,
+  });
+}
+
+export function acknowledgeInternalSentinelAlert(alertId: string): Promise<InternalDashboardAlert> {
+  return apiFetchJson<InternalDashboardAlert>(
+    `/api/sentinel/internal-alerts/${encodeURIComponent(alertId)}/acknowledge`,
+    { method: 'POST', timeoutMs: 10000 },
+  );
+}
+
+export function importSentinelObject(id: number) {
+  return apiFetchJson<SatelliteRecord>('/api/sentinel/imports/' + id, { method: 'POST', timeoutMs: 70000 });
+}
+
+export function removeSentinelImport(id: number) {
+  return apiFetchJson<{ removed: number }>('/api/sentinel/imports/' + id, { method: 'DELETE', timeoutMs: 10000 });
+}

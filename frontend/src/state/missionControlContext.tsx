@@ -22,6 +22,7 @@ export type DashboardTab =
   | 'earth-orbit'
   | 'conjunctions'
   | 'maneuvers'
+  | 'sentinel'
   | 'simulation-lab'
   | 'flight-director'
   | 'reports'
@@ -46,6 +47,7 @@ export interface PlaybackWindow {
 export interface CategoryVisibility {
   iss: boolean;
   starlink: boolean;
+  payload: boolean;
   debris: boolean;
 }
 
@@ -62,6 +64,7 @@ const VALID_TABS: readonly DashboardTab[] = [
   'earth-orbit',
   'conjunctions',
   'maneuvers',
+  'sentinel',
   'simulation-lab',
   'flight-director',
   'reports',
@@ -201,6 +204,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   const [categoryVisibility, setCategoryVisibility] = useState<CategoryVisibility>({
     iss: true,
     starlink: true,
+    payload: true,
     debris: true,
   });
   const [showLabels, setShowLabels] = useState(true);

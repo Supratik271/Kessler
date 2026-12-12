@@ -1,4 +1,4 @@
-export type SatelliteCategory = 'iss' | 'starlink' | 'debris';
+export type SatelliteCategory = 'iss' | 'starlink' | 'debris' | 'payload';
 
 export type DataFreshness = 'fresh' | 'stale' | 'unknown';
 
@@ -13,6 +13,9 @@ export interface HealthResponse {
 }
 
 export interface SatelliteRecord {
+  imported?: boolean;
+  object_type?: string | null;
+  operational_status?: string | null;
   object_name: string;
   norad_cat_id: number;
   object_id: string | null;
@@ -1299,4 +1302,181 @@ export interface SimulationAiLinkContext {
   scenarioVersion: string;
   avoidanceVersion: string;
   avoidanceStale: boolean;
+}
+
+
+// ---------------------------------------------------------------------------
+// Kessler Sentinel (24/7 Early-Warning & Watchlist Monitoring)
+// ---------------------------------------------------------------------------
+
+export type SentinelFrequencyPreset = '1m' | '5m' | '15m' | '30m' | 'custom';
+export type SentinelWorkerState = 'stopped' | 'starting' | 'monitoring' | 'scanning' | 'degraded' | 'failed';
+
+export interface CatalogRefreshStatusResponse {
+  catalog_version: string;
+  data_source: string;
+  refresh_status: string;
+  data_freshness: string;
+  degraded: boolean;
+  last_refresh_attempt_at: string | null;
+  last_successful_refresh_at: string | null;
+  next_eligible_refresh_at: string | null;
+  latest_orbital_epoch: string | null;
+  last_successful_scan_at: string | null;
+  consecutive_failures: number;
+  last_error: string | null;
+  last_changed_count: number;
+  record_count: number;
+  refresh_interval_seconds: number;
+}
+
+export interface WatchlistItemResponse {
+  norad_cat_id: number;
+  object_name: string;
+  category: string;
+  added_at: string;
+  in_catalog: boolean;
+  orbital_epoch: string | null;
+  data_freshness: string;
+  monitoring_status: string;
+  status_detail: string | null;
+}
+
+export interface WatchlistResponse {
+  items: WatchlistItemResponse[];
+  count: number;
+  max_satellites: number;
+}
+
+export interface SentinelEncounterSummary {
+  event_id: string;
+  dataset_id: string;
+  primary_norad_id: number;
+  primary_name: string;
+  secondary_norad_id: number;
+  secondary_name: string;
+  tca_utc: string;
+  time_remaining_seconds: number;
+  miss_distance_km: number;
+  relative_velocity_km_s: number;
+  risk_level: string;
+  risk_score: number;
+  is_archived_demo: boolean;
+}
+
+export interface SentinelStatusResponse {
+  sentinel_enabled: boolean;
+  worker_state: SentinelWorkerState;
+  worker_health: string;
+  monitoring_enabled: boolean;
+  frequency_preset: SentinelFrequencyPreset;
+  scan_interval_seconds: number;
+  effective_interval_seconds: number | null;
+  measured_interval_seconds?: number | null;
+  last_scan_complete?: boolean;
+  interval_performance_warning: string | null;
+  horizon_hours: number;
+  last_scan_at: string | null;
+  last_successful_scan_at: string | null;
+  next_scheduled_scan_at: string | null;
+  last_scan_duration_seconds: number | null;
+  monitored_satellite_count: number;
+  base_catalog_count?: number;
+  imported_count?: number;
+  import_capacity?: number;
+  import_slots_used?: number;
+  screened_object_count: number;
+  active_catalog_version: string;
+  screening_coverage_note: string;
+  encounters: SentinelEncounterSummary[];
+  last_error: string | null;
+  catalog_refresh: CatalogRefreshStatusResponse;
+}
+
+export interface TelegramStatusResponse {
+  configured: boolean;
+  enabled: boolean;
+  verified: boolean;
+  chat_id: string;
+  alert_risk_levels: string[];
+  last_delivery_status: string | null;
+  last_delivery_at: string | null;
+  last_error: string | null;
+  total_alerts_sent: number;
+}
+
+export interface TelegramAlertRecord {
+  alert_id: string;
+  encounter_key: string;
+  primary_norad_id: number;
+  primary_name: string;
+  secondary_norad_id: number;
+  secondary_name: string;
+  tca_utc: string;
+  miss_distance_km: number;
+  relative_velocity_km_s: number;
+  risk_level: string;
+  risk_score: number;
+  status: string;
+  attempts: number;
+  is_test: boolean;
+  acknowledged: boolean;
+  acknowledged_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface SentinelManualManeuverRequest {
+  event_id: string;
+  dataset_id: string;
+  target_norad_id: number;
+  lead_time_seconds: number;
+  delta_v_magnitude_m_s?: number | null;
+  direction?: string;
+  radial_m_s?: number;
+  along_track_m_s?: number;
+  cross_track_m_s?: number;
+  run_secondary_screening?: boolean;
+}
+
+export interface SentinelManualManeuverResponse {
+  event_id: string;
+  dataset_id: string;
+  target_norad_id: number;
+  original_miss_distance_km: number;
+  modified_miss_distance_km: number;
+  miss_distance_delta_km: number;
+  original_tca_utc: string;
+  modified_tca_utc: string;
+  tca_shift_seconds: number;
+  delta_v_magnitude_m_s: number;
+  delta_v_rtn_m_s: [number, number, number];
+  lead_time_seconds: number;
+  secondary_screening_performed: boolean;
+  secondary_conjunctions_count: number | null;
+  secondary_screening_status: string;
+  recommendation_note: string;
+  scientific_disclaimer: string;
+}
+
+export interface InternalDashboardAlert {
+  freshness: string;
+  alert_id: string;
+  encounter_key: string;
+  event_id: string;
+  dataset_id: string;
+  primary_norad_id: number;
+  primary_name: string;
+  secondary_norad_id: number;
+  secondary_name: string;
+  tca_utc: string;
+  miss_distance_km: number;
+  relative_velocity_km_s: number;
+  risk_level: string;
+  risk_score: number;
+  is_archived_demo: boolean;
+  acknowledged: boolean;
+  acknowledged_at: string | null;
+  created_at: string;
 }
